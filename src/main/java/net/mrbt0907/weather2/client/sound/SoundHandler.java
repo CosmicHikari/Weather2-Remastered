@@ -90,32 +90,38 @@ public class SoundHandler
 			ISound cachedSound;
 			int cachedPriority;
 			int index = -1;
+			int lowestPriority = priority;
 			
 			for (int i = 0; i < soundsStreaming.length; i++)
 			{
 				cachedSound = soundsStreaming[i];
 				if (cachedSound == null)
 				{
-					//Weather2.info("Added streaming new sound[" + i + "]: " + sound.getSoundLocation());
 					soundsStreaming[i] = sound;
 					return;
 				}
 				
 				cachedPriority = getSoundPriority(cachedSound);
 				
-				if (priority > cachedPriority)
+				if (cachedPriority < lowestPriority)
+				{
+					lowestPriority = cachedPriority;
 					index = i;
+				}
 			}
 			
 			if (index > -1)
 			{
-				//Weather2.info("Replacing streaming sound[" + index + "]: " + sound.getSoundLocation());
+				ISound oldSound = soundsStreaming[index];
 				soundsStreaming[index] = sound;
+				if (oldSound != null)
+				{
+					MC.getSoundHandler().stopSound(oldSound);
+				}
 				return;
 			}
 			else
 			{
-				//Weather2.info("Canceling streaming sound: " + sound.getSoundLocation());
 				event.setResultSound(null);
 			}
 		}
@@ -190,6 +196,9 @@ public class SoundHandler
 		if (!canPlaySound(sound, priority)) return null;
 		MovingSoundEX streamingSound = new MovingSoundEX(obj, sound, category, priority, volume, pitch, range);
 		MC.getSoundHandler().playSound(streamingSound);
+		if(!MC.getSoundHandler().isSoundPlaying(streamingSound)) {
+			return null;
+		}
 		return streamingSound;
 	}
 }
