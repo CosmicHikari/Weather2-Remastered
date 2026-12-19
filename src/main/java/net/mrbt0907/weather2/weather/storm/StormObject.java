@@ -174,9 +174,9 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 		isSpout = nbt.getBoolean("attrib_waterSpout");
 		currentTopYBlock = nbt.getInteger("currentTopYBlock");
 		temperature = nbt.getFloat("levelTemperature");
-		rain = nbt.getInteger("levelWater");
-		hail = nbt.getInteger("hail");
-		hailRate = nbt.getInteger("hailRate");
+		rain = nbt.getFloat("levelWater");
+		hail = nbt.getFloat("hail");
+		hailRate = nbt.getFloat("hailRate");
 		layer = nbt.getInteger("layer");
 		stageMax = nbt.getInteger("levelStormIntensityMax");
 		intensity = nbt.getFloat("levelCurStagesIntensity");
