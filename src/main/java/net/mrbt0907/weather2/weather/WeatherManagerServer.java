@@ -591,11 +591,10 @@ public class WeatherManagerServer extends WeatherManager
 					ticksStormFormed = world.getTotalWorldTime() + ConfigStorm.storm_spawn_delay;
 				return (!ConfigStorm.disable_tornados || !ConfigStorm.disable_cyclones) && ticksStormFormed < world.getTotalWorldTime() && systems.size() < ConfigStorm.max_weather_objects;
 			case 2:
-				/*ticks = ticksSandstormFormed - world.getTotalWorldTime();
+				ticks = ticksSandstormFormed - world.getTotalWorldTime();
 				if (ticks > ConfigSand.sandstorm_spawn_delay)
 					ticksSandstormFormed = world.getTotalWorldTime() + ConfigSand.sandstorm_spawn_delay;
-				return !ConfigSand.disable_sandstorms && ticksSandstormFormed < world.getTotalWorldTime() && systems.size() < ConfigStorm.max_weather_objects;*/
-				return false;
+				return !ConfigSand.disable_sandstorms && ticksSandstormFormed < world.getTotalWorldTime() && systems.size() < ConfigStorm.max_weather_objects;
 			default:
 				return false;
 		}
