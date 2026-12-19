@@ -679,6 +679,7 @@ public class WeatherUtilBlock
 				}
 			} else {
 				Weather2.debug("wat! - " + statePlaceLayerable);
+				break;
 			}
 		}
 		
@@ -879,20 +880,29 @@ public class WeatherUtilBlock
 		return null;
 	}
 	
-	
 	public static boolean canReachBlock(World world, BlockPos pos)
 	{
 		return WeatherUtilBlock.canReachBlock(world, pos, 1);
 	}
-	
-	public static boolean canReachBlock(World world, BlockPos pos, int range)
-	{
-		if (!world.isBlockLoaded(pos)) return false;
-		if (WeatherUtilBlock.getHeightSafe(world, pos).getY() - 1 == pos.getY()) return true;
-			
-		for (int i = 1; i <= range; i++)
-			if (WeatherUtilBlock.getHeightSafe(world, pos.north(i)).getY() <= pos.getY() || WeatherUtilBlock.getHeightSafe(world, pos.east(i)).getY() <= pos.getY() || WeatherUtilBlock.getHeightSafe(world, pos.south(i)).getY() <= pos.getY() || WeatherUtilBlock.getHeightSafe(world, pos.west(i)).getY() <= pos.getY())
+
+	public static boolean canReachBlock(World world, BlockPos pos, int range) {
+		if(!world.isBlockLoaded(pos)) {
+			return false;
+		}
+		if(WeatherUtilBlock.getHeightSafe(world, pos).getY() - 1 == pos.getY()) {
+			return true;
+		}
+		for (int i = 1; i <= range; i++) {
+			BlockPos north = pos.north(i);
+			BlockPos east = pos.east(i);
+			BlockPos south = pos.south(i);
+			BlockPos west = pos.west(i);
+			if((world.isBlockLoaded(north) && WeatherUtilBlock.getHeightSafe(world, north).getY() <= pos.getY()) ||
+				(world.isBlockLoaded(east) && WeatherUtilBlock.getHeightSafe(world, east).getY() <= pos.getY()) ||
+				(world.isBlockLoaded(south) && WeatherUtilBlock.getHeightSafe(world, south).getY() <= pos.getY()) ||
+				(world.isBlockLoaded(west) && WeatherUtilBlock.getHeightSafe(world, west).getY() <= pos.getY()))
 				return true;
+		}
 		return false;
 	}
 	
@@ -969,8 +979,8 @@ public class WeatherUtilBlock
 	public static Chunk getChunk(World world, int x, int z)
 	{
 		if (world.isRemote)
-			return world.getChunk(x >> 4, z >> 4);
+			return world.getChunkProvider().getLoadedChunk(x >> 4, z >> 4);
 		else
-			return ((ChunkProviderServer) world.getChunkProvider()).loadChunk(x>>4, z>>4);
+			return ((ChunkProviderServer) world.getChunkProvider()).getLoadedChunk(x >> 4, z >> 4);
 	}
 }
