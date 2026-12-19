@@ -232,17 +232,16 @@ public class NewSceneEnhancer implements Runnable
 	        int posX = (int) MC.player.posX, posY = (int) MC.player.posY, posZ = (int) MC.player.posZ;
 	        int meta;
 	        List<BlockSESnapshot> snapshots = new ArrayList<>();
-
-	        if (ConfigClient.enable_falling_leaves || ConfigClient.enable_waterfall_splash || ConfigClient.enable_fire_particle)
-	        {
+	        if (ConfigClient.enable_falling_leaves || ConfigClient.enable_waterfall_splash || ConfigClient.enable_fire_particle) 
+			{
 	            for (int x = posX - areaWidth; x < posX + areaWidth; x++) {
 	                for (int y = posY - areaHeight; y < posY + areaHeight; y++) {
 	                    for (int z = posZ - areaWidth; z < posZ + areaWidth; z++) {
 	                        pos.setPos(x, y, z);
 	                        state = getBlockState(pos.getX(), pos.getY(), pos.getZ());
+	                        if(state == null) continue;
 	                        block = state.getBlock();
-	                        if (block.equals(Blocks.AIR)) continue;
-
+							if (block.equals(Blocks.AIR)) continue;
 	                        BlockPos neighborImmutable = getRandomNeighbor(pos);
 	                        boolean hasNeighbor = false;
 	                        if (neighborImmutable != null) {
@@ -252,19 +251,14 @@ public class NewSceneEnhancer implements Runnable
 
 	                        material = state.getMaterial();
 	                        meta = block.getMetaFromState(state);
-
-	                        if (ConfigClient.enable_falling_leaves &&
-	                            (material.equals(Material.LEAVES) || material.equals(Material.VINE) || material.equals(Material.PLANTS))
-	                            && hasNeighbor) {
+							if (ConfigClient.enable_falling_leaves && (material.equals(Material.LEAVES) || material.equals(Material.VINE) || material.equals(Material.PLANTS)) && hasNeighbor) {
 	                            snapshots.add(new BlockSESnapshot(state, pos.toImmutable(), neighborPos.toImmutable(), 0));
 	                        } else if (ConfigClient.enable_waterfall_splash && material.equals(Material.WATER)) {
 	                            if ((meta & 8) != 0) {
 	                                IBlockState state2 = getBlockState(x, y - 1, z);
 	                                IBlockState state3 = getBlockState(x, y + 10, z);
-	                                int meta2 = state2.getBlock().getMetaFromState(state2);
-
-	                                if (((state2 == null || !state2.getMaterial().equals(Material.WATER)) || (meta2 & 8) == 0) &&
-	                                    (state3 != null && state3.getMaterial() == Material.WATER)) {
+	                                int meta2 = state2 != null ? state2.getBlock().getMetaFromState(state2) : 0;
+	                                if (((state2 == null || !state2.getMaterial().equals(Material.WATER)) || (meta2 & 8) == 0) && (state3 != null && state3.getMaterial() == Material.WATER)) {
 	                                    snapshots.add(new BlockSESnapshot(state, pos.toImmutable(), null, 1));
 	                                }
 	                            }
@@ -274,11 +268,14 @@ public class NewSceneEnhancer implements Runnable
 	                    }
 	                }
 	            }
-
-	            queue.clear();
-	            queue.addAll(snapshots);
+	            synchronized(queue) {
+	                queue.clear();
+	                queue.addAll(snapshots);
+	            }
 	        } else if (!queue.isEmpty()) {
-	            queue.clear();
+	            synchronized (queue) {
+	                queue.clear();
+	            }
 	        }
 	    }
 	}
@@ -539,7 +536,10 @@ public class NewSceneEnhancer implements Runnable
 	/**Processes the cached block positions to spawn ambiance particles*/
 	protected void tickAmbiance()
 	{	
-		List<BlockSESnapshot> snapshots = new ArrayList<BlockSESnapshot>(queue);
+		List<BlockSESnapshot> snapshots;
+		synchronized(queue) {
+			snapshots = new ArrayList<BlockSESnapshot>(queue);
+		}
 		int particleCount = (int) (160.0D / Maths.clamp(ConfigClient.ambient_particle_rate, 0.0001D, 159.0D));
 		
 		for(BlockSESnapshot snapshot : snapshots)
@@ -858,6 +858,12 @@ public class NewSceneEnhancer implements Runnable
 					Weather2.error(e);
 					errorsThreaded++;
 				}
+			else
+				try
+				{
+					Thread.sleep(1000L);
+				}
+				catch (InterruptedException ignored) {}
 		}
 	}
 	
