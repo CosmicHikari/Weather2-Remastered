@@ -45,6 +45,7 @@ public class MovingSoundEX extends MovingSound
 		this.priority = priority;
 	}
 
+	@Override
 	public void update()
 	{
 		Vec3 pos;
@@ -79,23 +80,27 @@ public class MovingSoundEX extends MovingSound
 				Weather2.error("Unable to play sound " + getSoundLocation().toString() + " as the provided object is not supported: " + String.valueOf(obj));
 				return;
 			}
-			
+
 			//if locked to player, don't dynamically adjust volume
-			if (range > 0.0F)
+			if (range > 0.0D)
 			{
-				float multiplier = (float)Maths.clamp((range - pos.distanceSq(MC.player.posX, MC.player.posY, MC.player.posZ)) / range, 0.0F, 1.0F);
+				double rangeSq = range * range;
+				double distSq = pos.distanceSq(MC.player.posX, MC.player.posY, MC.player.posZ);
+				float multiplier = (float)Maths.clamp((rangeSq - distSq) / rangeSq, 0.0D, 1.0D);
 				volume = maxVolume * multiplier;
 				
-				xPosF = (float) Maths.clamp(pos.posX,xPosF - 6.0D, xPosF + 6.0D);
+				xPosF = (float) Maths.clamp(pos.posX, xPosF - 6.0D, xPosF + 6.0D);
 				yPosF = (float) Maths.clamp(pos.posY, yPosF - 6.0D, yPosF + 6.0D);
 				zPosF = (float) Maths.clamp(pos.posZ, zPosF - 6.0D, zPosF + 6.0D);
 			}
 		}
 	}
 	
-	public void setRepeat(boolean shouldRepeat)
+	public MovingSoundEX setRepeat(boolean shouldRepeat)
 	{
 		repeat = shouldRepeat;
+		repeatDelay = 0;
+		return this;
 	}
 	
 	public void adjustVolume(float volume)
