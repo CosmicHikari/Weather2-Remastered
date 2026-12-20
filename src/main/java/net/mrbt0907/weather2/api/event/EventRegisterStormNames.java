@@ -38,7 +38,7 @@ public class EventRegisterStormNames extends Event
 	public void addName(String... names)
 	{
 		for (String name : names)
-			if (nameList.contains(name))
+			if (!nameList.contains(name))
 				nameList.add(name);
 	}
 }
