@@ -712,6 +712,9 @@ public class NewSceneEnhancer implements Runnable
 			}
 		}
 		StormObject storm;
+		double closeDistSq = 224.0D * 224.0D;
+		double farDistSq = 1280.0D * 1280.0D;
+
 		for (int i = 0; i < size && success < 4; i++)
 		{
 			wo = weather.get(i);
@@ -720,22 +723,25 @@ public class NewSceneEnhancer implements Runnable
 				storm = (StormObject) wo;
 				if (storm.isDeadly())
 				{
+					double funnelDistSq = storm.pos_funnel_base.distanceSq(pos);
 					boolean violent = (storm.isViolent || storm.stage > Stage.TORNADO.getStage() + 2);
-					if (!violent && cachedFunnelDistance < 224.0D)
+
+					if (funnelDistSq < closeDistSq)
 					{
 						SoundHandler.playMovingSound(storm.pos_funnel_base, SoundRegistry.windFast, SoundCategory.WEATHER, 2, ConfigVolume.cyclone, storm.isViolent ? 0.7F : 0.8F, storm.funnelSize + 350.0F);
-						if (wo.type.equals(Type.TORNADO))
+						if (wo.type.equals(Type.TORNADO) || storm.stage >= Stage.TORNADO.getStage())
 							SoundHandler.playMovingSound(storm.pos_funnel_base, SoundRegistry.debris, SoundCategory.WEATHER, 2, ConfigVolume.debris, 1.0F, storm.funnelSize + 150.0F);
 						success += 2;
 					}
-					else if (violent && cachedFunnelDistance < 1280.0D)
+					else if (violent && funnelDistSq < farDistSq)
 					{
-						SoundHandler.playMovingSound(storm.pos_funnel_base, SoundRegistry.storm, SoundCategory.WEATHER, 1, (float) Maths.clamp((ConfigVolume.cyclone * ((ConfigStorm.max_storm_size / 3) / (cachedFunnelDistance + 0.1F))), 0.05F, 1.35F), storm.isViolent ? 0.9F : 1.0F, wo.size * 2.0F);
-						success ++;
+						double funnelDist = Math.sqrt(funnelDistSq);
+						SoundHandler.playMovingSound(storm.pos_funnel_base, SoundRegistry.storm, SoundCategory.WEATHER, 1, (float) Maths.clamp((ConfigVolume.cyclone * ((ConfigStorm.max_storm_size / 3.0D) / (funnelDist + 0.1D))), 0.05F, 1.35F), storm.isViolent ? 0.9F : 1.0F, wo.size * 2.0F);
+						success++;
 					}
 				}
 			}
-			else if (wo instanceof SandstormObject && wo.pos.distanceSq(pos) - wo.size + 100.0D <= 0.0D)
+			else if (wo instanceof SandstormObject && wo.pos.distanceSq(pos) <= (wo.size + 100.0D) * (wo.size + 100.0D))
 			{
 				SoundHandler.playMovingSound(wo, SoundRegistry.sandstorm, SoundCategory.WEATHER, 2, ConfigVolume.cyclone, 1.0F, wo.size + 100.0F);
 				success++;
@@ -746,8 +752,10 @@ public class NewSceneEnhancer implements Runnable
 			ISound sound = SoundHandler.getSound(SoundRegistry.wind, 0);
 			if (sound != null)
 				MC.getSoundHandler().stopSound(sound);
-			if (cachedFunnelDistance < 320.0D) SoundHandler.playStaticSound(SoundRegistry.windFast, SoundCategory.WEATHER, 0, (float) ConfigVolume.wind, 1.0F);
-			else if (cachedFunnelDistance < 690.0D) SoundHandler.playStaticSound(SoundRegistry.windFast, SoundCategory.WEATHER, 0, (float) ConfigVolume.wind * 0.35F, 1.0F);
+			if (cachedFunnelDistance >= 0.0D && cachedFunnelDistance < 320.0D * 320.0D)
+				SoundHandler.playStaticSound(SoundRegistry.windFast, SoundCategory.WEATHER, 0, (float) ConfigVolume.wind, 1.0F);
+			else if (cachedFunnelDistance >= 0.0D && cachedFunnelDistance < 690.0D * 690.0D)
+				SoundHandler.playStaticSound(SoundRegistry.windFast, SoundCategory.WEATHER, 0, (float) ConfigVolume.wind * 0.35F, 1.0F);
 		}
 		else if (windSpeed > 1.4F)
 		{
