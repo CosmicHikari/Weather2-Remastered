@@ -1,6 +1,8 @@
 package net.mrbt0907.weather2.weather.storm;
 
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Collection;
 
 import CoroUtil.block.TileEntityRepairingBlock;
 import CoroUtil.util.CoroUtilBlock;
@@ -26,11 +28,13 @@ import net.mrbt0907.weather2.api.weather.WeatherEnum.Stage;
 import net.mrbt0907.weather2.config.ConfigGrab;
 import net.mrbt0907.weather2.config.ConfigStorm;
 import net.mrbt0907.weather2.entity.EntityMovingBlock;
+import net.mrbt0907.weather2.event.ServerTickHandler;
 import net.mrbt0907.weather2.util.ChunkUtils;
 import net.mrbt0907.weather2.util.ConfigList;
 import net.mrbt0907.weather2.util.Maths;
 import net.mrbt0907.weather2.util.WeatherUtilBlock;
 import net.mrbt0907.weather2.util.WeatherUtilEntity;
+import net.mrbt0907.weather2.weather.WeatherManagerServer;
 import net.mrbt0907.weather2.weather.storm.StormObject.StormType;
 
 public class NewTornadoHelper
@@ -117,20 +121,45 @@ public class NewTornadoHelper
 		}
 	}
 	
-	public static void forceRotate(StormObject storm, World world, float size)
-	{
+	@SuppressWarnings("rawtypes")
+	private static boolean isBlockProtected(World world, BlockPos pos) {
+		if(world == null || world.isRemote || pos == null) return false;
+		WeatherManagerServer wm = ServerTickHandler.dimensionSystems.get(world.provider.getDimension());
+		if(wm == null) return false;
+
+		Collection deflectors = wm.getListWeatherBlockDamageDeflector();
+		if(deflectors == null || deflectors.isEmpty()) return false;
+
+		double maxDistSq = (double) ConfigStorm.storm_deflector_range * (double) ConfigStorm.storm_deflector_range;
+		for(Object obj : deflectors)
+		{
+			BlockPos deflectorPos = BlockPos.fromLong((Long) obj);
+			if(deflectorPos.distanceSq(pos) <= maxDistSq)
+				return true;
+		}
+		return false;
+	}
+	
+	public static void forceRotate(StormObject storm, World world, float size) {
 		new ArrayList<Entity>(world.loadedEntityList).forEach(entity -> {
-			if (NewTornadoHelper.canGrabEntity(entity) && Maths.distanceSq(storm.pos_funnel_base.posX, storm.pos_funnel_base.posZ, entity.posX, entity.posZ) < size)
-			{
-				if (entity instanceof EntityMovingBlock && !((EntityMovingBlock)entity).collideFalling || WeatherUtilEntity.isEntityOutside(entity, !(entity instanceof EntityPlayer)))
-					storm.spinEntity(entity);
+			if(NewTornadoHelper.canGrabEntity(entity) && size > Maths.distanceSq(storm.pos_funnel_base.posX, storm.pos_funnel_base.posZ, entity.posX, entity.posZ)) {
+				if(entity instanceof EntityMovingBlock && !((EntityMovingBlock)entity).collideFalling || WeatherUtilEntity.isEntityOutside(entity, !(entity instanceof EntityPlayer))) {
+						storm.spinEntity(entity);
+				}
 			}
 		});
 	}
 	
 	public static boolean grabBlock(StormObject storm, World world, BlockPos pos)
 	{
-		if (storm.flyingBlocks >= (ConfigGrab.max_flying_blocks < 0 ? Integer.MAX_VALUE : ConfigGrab.max_flying_blocks) || ConfigGrab.enable_list_sharing && Maths.chance(50))
+		if (isBlockProtected(world, pos))
+			return false;
+
+		int maxFlying = ConfigGrab.max_flying_blocks;
+		if (maxFlying >= 0 && storm.flyingBlocks >= maxFlying)
+			return false;
+
+		if (ConfigGrab.enable_list_sharing && Maths.chance(50))
 			return false;
 		
 		IBlockState state = world.getBlockState(pos);
@@ -173,14 +202,15 @@ public class NewTornadoHelper
 				return true;
 			}
 		}
-		
 		return false;
 	}
 	
 	@SuppressWarnings("deprecation")
 	public static boolean replaceBlock(StormObject storm, World world, BlockPos pos)
 	{
-		
+		if (isBlockProtected(world, pos))
+			return false;
+
 		IBlockState state = world.getBlockState(pos);
 		if (!WeatherUtilBlock.canGrabBlock(storm, pos, state))
 			return false;
@@ -198,21 +228,20 @@ public class NewTornadoHelper
 			if (replacements == null)
 				replacements = replaceList.getValues(metaID);
 			
-			if (replacements != null && replacements.length > 0)
+			if (replacements != null && replacements.length >= 1)
 			{
 				String replacement = (String) replacements[Maths.random(0, replacements.length - 1)];
 				int metadata = 0;
 				if (replacement.contains("#"))
 				{
 					try {metadata = Integer.parseInt(replacement.replaceAll(".*\\#", ""));}
-        			catch (Exception e) {metadata = 0;}
+					catch (Exception e) {metadata = 0;}
 					replacement = replacement.replaceAll("\\#.*", "");
 				}
 				ChunkUtils.setBlockState(world, pos, Block.getBlockFromName(replacement).getStateFromMeta(metadata));
 				return true;
 			}
 		}
-		
 		return false;
 	}
 	
