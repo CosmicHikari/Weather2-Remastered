@@ -55,32 +55,58 @@ public class TileSiren extends TileEntity implements ITickable
     @SideOnly(Side.CLIENT)
     public void tickClient()
     {
-    	if (sound == null || sound.isDonePlaying())
+        Vec3 pos = new Vec3(getPos().getX(), getPos().getY(), getPos().getZ());
+        WeatherObject so = ClientTickHandler.weatherManager.getWorstWeather(pos, ConfigMisc.siren_scan_range, Stage.TORNADO.getStage(), Integer.MAX_VALUE);
+
+        if (so != null)
         {
-            Vec3 pos = new Vec3(getPos().getX(), getPos().getY(), getPos().getZ());
-    		WeatherObject so = ClientTickHandler.weatherManager.getWorstWeather(pos, ConfigMisc.siren_scan_range, Stage.TORNADO.getStage(), Integer.MAX_VALUE);
-
-            if (so != null)
-            	sound = SoundHandler.playMovingSound(getPos(), SoundRegistry.siren, SoundCategory.RECORDS, 2, ConfigVolume.sirens, 1.0F, 356.0D);
-            else
+            if (sound == null || sound.isDonePlaying() || !SoundHandler.contains(SoundRegistry.siren, 2))
             {
-                if (!ConfigSand.disable_darude_sandstorm_plz) {
-                    SandstormObject sandstorm = ClientTickHandler.weatherManager.getClosestSandstormByIntensity(pos);
+                sound = SoundHandler.playMovingSound(getPos(), SoundRegistry.siren, SoundCategory.RECORDS, 2, ConfigVolume.sirens, 1.0F, 356.0D);
+            }
+        }
+        else if (!ConfigSand.disable_darude_sandstorm_plz)
+        {
+            SandstormObject sandstorm = ClientTickHandler.weatherManager.getClosestSandstormByIntensity(pos);
+            boolean activeSandstorm = false;
 
-                    if (sandstorm != null) {
-                        List<CoroUtil.util.Vec3> points = sandstorm.getSandstormAsShape();
+            if (sandstorm != null)
+            {
+                List<CoroUtil.util.Vec3> points = sandstorm.getSandstormAsShape();
+                float distMax = 75F;
+                boolean inStorm = CoroUtilPhysics.isInConvexShape(pos.toVec3Coro(), points);
+                double dist = Math.min(distMax, CoroUtilPhysics.getDistanceToShape(pos.toVec3Coro(), points));
+                activeSandstorm = (inStorm || dist < distMax);
+            }
 
-                        float distMax = 75F;
-
-                        //double scale = sandstorm.getSandstormScale();
-                        boolean inStorm = CoroUtilPhysics.isInConvexShape(pos.toVec3Coro(), points);
-                        double dist = Math.min(distMax, CoroUtilPhysics.getDistanceToShape(pos.toVec3Coro(), points));
-
-                        if (inStorm || dist < distMax)
-                        	sound = SoundHandler.playMovingSound(getPos(), SoundRegistry.sirenDarude, SoundCategory.RECORDS, 2, ConfigVolume.sirens, 1.0F, 356.0D);
-                    }
+            if (activeSandstorm)
+            {
+                if (sound == null || sound.isDonePlaying() || !SoundHandler.contains(SoundRegistry.sirenDarude, 2))
+                {
+                    sound = SoundHandler.playMovingSound(getPos(), SoundRegistry.sirenDarude, SoundCategory.RECORDS, 2, ConfigVolume.sirens, 1.0F, 356.0D);
                 }
             }
+            else if (sound != null)
+            {
+                sound.setDone();
+                sound = null;
+            }
+        }
+        else if (sound != null)
+        {
+            sound.setDone();
+            sound = null;
+        }
+    }
+
+    @Override
+    public void invalidate()
+    {
+        super.invalidate();
+        if (world != null && world.isRemote && sound != null)
+        {
+            sound.setDone();
+            sound = null;
         }
     }
     
