@@ -17,6 +17,7 @@ import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import net.mrbt0907.weather2.api.event.StopSoundEvent;
 import paulscode.sound.SoundSystemConfig;
+import java.util.Arrays;
 
 @SideOnly(Side.CLIENT)
 public class SoundHandler
@@ -27,7 +28,10 @@ public class SoundHandler
 	@SubscribeEvent
 	public static void onWorldUnload(WorldEvent.Unload event)
 	{
-		
+		if (soundsStreaming != null)
+		{
+			Arrays.fill(soundsStreaming, null);
+		}
 	}
 	
 	@SubscribeEvent
@@ -199,6 +203,6 @@ public class SoundHandler
 		if(!MC.getSoundHandler().isSoundPlaying(streamingSound)) {
 			return null;
 		}
-		return streamingSound;
+		return contains(sound, priority) ? streamingSound : null;
 	}
 }
