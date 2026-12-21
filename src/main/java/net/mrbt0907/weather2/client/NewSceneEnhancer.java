@@ -41,6 +41,7 @@ import net.mrbt0907.weather2.api.weather.WeatherEnum.Type;
 import net.mrbt0907.weather2.client.entity.particle.EntityWaterfallFX;
 import net.mrbt0907.weather2.client.event.ClientTickHandler;
 import net.mrbt0907.weather2.client.foliage.FoliageEnhancerShader;
+import net.mrbt0907.weather2.client.sound.MovingSoundEX;
 import net.mrbt0907.weather2.client.sound.SoundHandler;
 import net.mrbt0907.weather2.client.weather.WeatherManagerClient;
 import net.mrbt0907.weather2.config.ConfigMisc;
@@ -728,34 +729,48 @@ public class NewSceneEnhancer implements Runnable
 
 					if (funnelDistSq < closeDistSq)
 					{
-						SoundHandler.playMovingSound(storm.pos_funnel_base, SoundRegistry.windFast, SoundCategory.WEATHER, 2, ConfigVolume.cyclone, storm.isViolent ? 0.7F : 0.8F, storm.funnelSize + 350.0F);
+						MovingSoundEX sWind = SoundHandler.playMovingSound(storm.pos_funnel_base, SoundRegistry.windFast, SoundCategory.WEATHER, 2, ConfigVolume.cyclone, storm.isViolent ? 0.7F : 0.8F, storm.funnelSize + 350.0F);
+						if (sWind != null) sWind.setRepeat(true);
+
 						if (wo.type.equals(Type.TORNADO) || storm.stage >= Stage.TORNADO.getStage())
-							SoundHandler.playMovingSound(storm.pos_funnel_base, SoundRegistry.debris, SoundCategory.WEATHER, 2, ConfigVolume.debris, 1.0F, storm.funnelSize + 150.0F);
+						{
+							MovingSoundEX sDebris = SoundHandler.playMovingSound(storm.pos_funnel_base, SoundRegistry.debris, SoundCategory.WEATHER, 2, ConfigVolume.debris, 1.0F, storm.funnelSize + 150.0F);
+							if (sDebris != null) sDebris.setRepeat(true);
+						}
 						success += 2;
 					}
 					else if (violent && funnelDistSq < farDistSq)
 					{
 						double funnelDist = Math.sqrt(funnelDistSq);
-						SoundHandler.playMovingSound(storm.pos_funnel_base, SoundRegistry.storm, SoundCategory.WEATHER, 1, (float) Maths.clamp((ConfigVolume.cyclone * ((ConfigStorm.max_storm_size / 3.0D) / (funnelDist + 0.1D))), 0.05F, 1.35F), storm.isViolent ? 0.9F : 1.0F, wo.size * 2.0F);
+						MovingSoundEX sStorm = SoundHandler.playMovingSound(storm.pos_funnel_base, SoundRegistry.storm, SoundCategory.WEATHER, 1, (float) Maths.clamp((ConfigVolume.cyclone * ((ConfigStorm.max_storm_size / 3.0D) / (funnelDist + 0.1D))), 0.05F, 1.35F), storm.isViolent ? 0.9F : 1.0F, wo.size * 2.0F);
+						if (sStorm != null) sStorm.setRepeat(true);
 						success++;
 					}
 				}
 			}
 			else if (wo instanceof SandstormObject && wo.pos.distanceSq(pos) <= (wo.size + 100.0D) * (wo.size + 100.0D))
 			{
-				SoundHandler.playMovingSound(wo, SoundRegistry.sandstorm, SoundCategory.WEATHER, 2, ConfigVolume.cyclone, 1.0F, wo.size + 100.0F);
+				MovingSoundEX sSand = SoundHandler.playMovingSound(wo, SoundRegistry.sandstorm, SoundCategory.WEATHER, 2, ConfigVolume.cyclone, 1.0F, wo.size + 100.0F);
+				if (sSand != null) sSand.setRepeat(true);
 				success++;
 			}
 		}
+
 		if (windSpeed > 6.5F)
 		{
 			ISound sound = SoundHandler.getSound(SoundRegistry.wind, 0);
 			if (sound != null)
 				MC.getSoundHandler().stopSound(sound);
 			if (cachedFunnelDistance >= 0.0D && cachedFunnelDistance < 320.0D * 320.0D)
-				SoundHandler.playStaticSound(SoundRegistry.windFast, SoundCategory.WEATHER, 0, (float) ConfigVolume.wind, 1.0F);
+			{
+				MovingSoundEX s = SoundHandler.playStaticSound(SoundRegistry.windFast, SoundCategory.WEATHER, 0, (float) ConfigVolume.wind, 1.0F);
+				if (s != null) s.setRepeat(true);
+			}
 			else if (cachedFunnelDistance >= 0.0D && cachedFunnelDistance < 690.0D * 690.0D)
-				SoundHandler.playStaticSound(SoundRegistry.windFast, SoundCategory.WEATHER, 0, (float) ConfigVolume.wind * 0.35F, 1.0F);
+			{
+				MovingSoundEX s = SoundHandler.playStaticSound(SoundRegistry.windFast, SoundCategory.WEATHER, 0, (float) ConfigVolume.wind * 0.35F, 1.0F);
+				if (s != null) s.setRepeat(true);
+			}
 		}
 		else if (windSpeed > 1.4F)
 		{
@@ -763,7 +778,18 @@ public class NewSceneEnhancer implements Runnable
 			ISound sound2 = SoundHandler.getSound(SoundRegistry.storm, 0);
 			if (sound != null) MC.getSoundHandler().stopSound(sound);
 			if (sound2 != null) MC.getSoundHandler().stopSound(sound2);
-			SoundHandler.playStaticSound(SoundRegistry.wind, SoundCategory.WEATHER, 0, (float) ConfigVolume.wind, 1.0F);
+			MovingSoundEX s = SoundHandler.playStaticSound(SoundRegistry.wind, SoundCategory.WEATHER, 0, (float) ConfigVolume.wind, 1.0F);
+			if (s != null) s.setRepeat(true);
+		}
+		
+		if (success == 0)
+		{
+			ISound sDebris = SoundHandler.getSound(SoundRegistry.debris, 2);
+			ISound sStorm = SoundHandler.getSound(SoundRegistry.storm, 1);
+			ISound sSand = SoundHandler.getSound(SoundRegistry.sandstorm, 2);
+			if (sDebris instanceof MovingSoundEX) ((MovingSoundEX) sDebris).setDone();
+			if (sStorm instanceof MovingSoundEX) ((MovingSoundEX) sStorm).setDone();
+			if (sSand instanceof MovingSoundEX) ((MovingSoundEX) sSand).setDone();
 		}
 	}
 	
