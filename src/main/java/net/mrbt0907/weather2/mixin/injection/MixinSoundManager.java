@@ -6,14 +6,13 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
 import net.minecraft.client.audio.ISound;
 import net.minecraft.client.audio.SoundManager;
 import net.minecraftforge.common.MinecraftForge;
 import net.mrbt0907.weather2.api.event.StopSoundEvent;
-
 
 @Mixin(SoundManager.class)
 public class MixinSoundManager
@@ -26,21 +25,21 @@ public class MixinSoundManager
 	@Shadow
 	private Map<String, ISound> playingSounds;
 
-	@Redirect(
+	@Inject(
 		method = "updateAllSounds()V",
 		at = @At(
 			value = "INVOKE",
 			target = "Ljava/util/Map;remove(Ljava/lang/Object;)Ljava/lang/Object;",
-			ordinal = 0
-		)
+			shift = At.Shift.AFTER
+		),
+		locals = LocalCapture.CAPTURE_FAILEXCEPTION
 	)
-	private Object onSoundFinished(Map<?, ?> map, Object key)
+	private void onUpdateAllSoundsRemove(CallbackInfo ci, java.util.Iterator<?> iterator, Map.Entry<String, ISound> entry, String soundId, ISound isound)
 	{
-		if (map == this.invPlayingSounds && key instanceof ISound)
+		if (isound != null && !invPlayingSounds.containsKey(isound))
 		{
-			MinecraftForge.EVENT_BUS.post(new StopSoundEvent((SoundManager)(Object)this, (ISound)key));
+			MinecraftForge.EVENT_BUS.post(new StopSoundEvent((SoundManager)(Object)this, isound));
 		}
-		return map.remove(key);
 	}
 	
 	@Inject(method = "stopSound(Lnet/minecraft/client/audio/ISound;)V", at = @At("HEAD"))
