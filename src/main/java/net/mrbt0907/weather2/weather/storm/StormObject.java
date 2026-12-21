@@ -241,9 +241,19 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 	public void tick()
 	{
 		super.tick();
+		if(world != null) {
+			BlockPos checkPos = new BlockPos(pos.posX, 0, pos.posZ);
+			if(world.isBlockLoaded(checkPos)) {
+				int topY = WeatherUtilBlock.getPrecipitationHeightSafe(world, checkPos).getY();
+				if(topY > 0) {
+					currentTopYBlock = topY;
+				}
+			}
+		}
+		
 		//adjust posGround to be pos with the ground Y pos for convinient usage
 		posGround = new Vec3(pos.posX, pos.posY, pos.posZ);
-		posGround.posY = currentTopYBlock;
+		posGround.posY = currentTopYBlock > 0 ? currentTopYBlock : Math.max(1, world != null ? world.getSeaLevel() : 63);
 		if (manager.getWorld().isRemote)
 		{
 			if (!WeatherUtil.isPaused())
