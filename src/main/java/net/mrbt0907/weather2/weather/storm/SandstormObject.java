@@ -105,7 +105,11 @@ public class SandstormObject extends WeatherObject
 		//temp end
 		
 		World world = manager.getWorld();
-		int yy = WeatherUtilBlock.getPrecipitationHeightSafe(world, new BlockPos(pos.posX, 0, pos.posZ)).getY();
+		BlockPos spawnCheck = new BlockPos(pos.posX, 0, pos.posZ);
+		int yy = world.isBlockLoaded(spawnCheck) ? WeatherUtilBlock.getPrecipitationHeightSafe(world, spawnCheck).getY() : (int) pos.posY;
+		if(yy <= 0) {
+			yy = Math.max(1, world.getSeaLevel());
+		}
 		pos.posY = yy;
 		
 		posGround = pos.copy();
@@ -241,9 +245,13 @@ public class SandstormObject extends WeatherObject
 		this.pos.posY += this.motion.posY;
 		this.pos.posZ += this.motion.posZ;*/
 		
-		int yy = WeatherUtilBlock.getPrecipitationHeightSafe(world, new BlockPos(pos.posX, 0, pos.posZ)).getY();
-		
-		this.pos.posY = yy + 1;
+		BlockPos frontCheck = new BlockPos(pos.posX, 0, pos.posZ);
+		if(world.isBlockLoaded(frontCheck)) {
+			int yy = WeatherUtilBlock.getPrecipitationHeightSafe(world, frontCheck).getY();
+			if (yy > 0) {
+				this.pos.posY = yy + 1;
+			}				
+		}		
 	}
 	
 	@SuppressWarnings("unused")
@@ -271,11 +279,12 @@ public class SandstormObject extends WeatherObject
 
 					Vec3 vecPos = getRandomPosInSandstorm();
 
-					int y = WeatherUtilBlock.getPrecipitationHeightSafe(world, new BlockPos(vecPos.posX, 0, vecPos.posZ)).getY();
-					vecPos.posY = y;
 
 					//avoid unloaded areas
 					if (!world.isBlockLoaded(vecPos.toBlockPos())) continue;
+
+					int y = WeatherUtilBlock.getPrecipitationHeightSafe(world, new BlockPos(vecPos.posX, 0, vecPos.posZ)).getY();
+					vecPos.posY = y;
 
 					Biome biomeIn = world.getBiomeForCoordsBody(vecPos.toBlockPos());
 
@@ -316,8 +325,11 @@ public class SandstormObject extends WeatherObject
 		
 		tickProgressionAndMovement();
 		
-		int yy = WeatherUtilBlock.getPrecipitationHeightSafe(world, new BlockPos(pos.posX, 0, pos.posZ)).getY();
-		
+		BlockPos groundCheck = new BlockPos(pos.posX, 0, pos.posZ);
+		int yy = world.isBlockLoaded(groundCheck) ? WeatherUtilBlock.getPrecipitationHeightSafe(world, groundCheck).getY() : (int) this.posGround.posY;
+		if (yy <= 0) {
+			yy = (int) Math.max(1, this.pos.posY - 1);
+		}
 		
 		
 		
@@ -506,7 +518,9 @@ public class SandstormObject extends WeatherObject
 	    		x += (rand.nextDouble() - rand.nextDouble()) * 30D;
 	    		z += (rand.nextDouble() - rand.nextDouble()) * 30D;
 	    		
-	    		int yy = WeatherUtilBlock.getPrecipitationHeightSafe(world, new BlockPos(x, 0, z)).getY();
+	    		BlockPos partCheck = new BlockPos(x, 0, z);
+	    		int yy = mc.world.isBlockLoaded(partCheck) ? WeatherUtilBlock.getPrecipitationHeightSafe(world, partCheck).getY() : (int) this.pos.posY;
+	    		if(yy <= 0) yy = (int) this.pos.posY;
 	    		double y = yy/*posSpawn.posY*/ + 2 + randHeight;
 	    		
 	    		TextureAtlasSprite sprite = ParticleRegistry.cloud256;
@@ -663,8 +677,10 @@ public class SandstormObject extends WeatherObject
 		}
 		
 		
-		double distXZ = Math.sqrt((particle.getPosX() - x) * 2 + (particle.getPosZ() - z) * 2);
-		if (distXZ < 5D) {
+		double dx = particle.getPosX() - x;
+		double dz = particle.getPosZ() - z;
+		double distXZ = Math.sqrt(dx * dx + dz * dz);
+		if (5D > distXZ) {
 			particle.setMotionX(particle.getMotionX() * 0.8D);
 			particle.setMotionZ(particle.getMotionZ() * 0.8D);
 		}
