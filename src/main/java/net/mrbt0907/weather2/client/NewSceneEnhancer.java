@@ -904,7 +904,25 @@ public class NewSceneEnhancer implements Runnable
 	
 	public synchronized void reset()
 	{
+		WeatherManagerClient wm = ClientTickHandler.weatherManager;
+		if(wm != null) {
+			for(Particle p : wm.effectedParticles) {
+				if(p != null) {
+					p.setExpired();
+				}
+			}
+			for(Particle p : wm.weatherParticles) {
+				if(p != null) {
+					p.setExpired();
+				}
+			}
+		}
+		synchronized(queue) {
+			queue.clear();
+		}
 		cachedSystem = null;
+		cachedSystemDistance = -1.0D;
+		cachedFunnelDistance = -1.0D;
 		errors = 0;
 		errorsThreaded = 0;
 		rain = rainTarget = overcast = overcastTarget = fogDensity = fogMult = 0.0F;
