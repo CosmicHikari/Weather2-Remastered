@@ -53,6 +53,7 @@ public class TileEntityTSirenManual extends TileEntity implements ITickable
     {
         if (sound == null || sound.isDonePlaying() || !SoundHandler.contains(SoundRegistry.siren, 2))
             sound = SoundHandler.playMovingSound(getPos(), SoundRegistry.siren, SoundCategory.RECORDS, 2, ConfigVolume.sirens, 1.0F, 356.0D);
+            if(sound != null) sound.setRepeat(true);
     }
     
     private void tickAlert()
