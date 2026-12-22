@@ -17,10 +17,12 @@ import net.mrbt0907.weather2.config.ConfigMisc;
 import net.mrbt0907.weather2.config.ConfigSand;
 import net.mrbt0907.weather2.config.ConfigVolume;
 import net.mrbt0907.weather2.entity.AI.EntityAITakeCover;
+import net.mrbt0907.weather2.event.ServerTickHandler;
 import net.mrbt0907.weather2.registry.BlockRegistry;
 import net.mrbt0907.weather2.registry.SoundRegistry;
 import net.mrbt0907.weather2.util.Maths.Vec3;
 import net.mrbt0907.weather2.weather.storm.WeatherObject;
+import net.mrbt0907.weather2.weather.WeatherManager;
 import net.mrbt0907.weather2.weather.storm.SandstormObject;
 
 import java.util.ArrayList;
@@ -109,17 +111,29 @@ public class TileSiren extends TileEntity implements ITickable
             sound = null;
         }
     }
+
     
     private void tickAlert()
     {
     	if (!world.isRemote && world.getTotalWorldTime() % 5L == 0L)
         {
+            if(!shouldAlert()) return;
+            double rangeSq = 64.0D * 64.0D;
             List<Entity> entities = new ArrayList<Entity>(world.loadedEntityList);
             for (Entity entity : entities)
-            	if (entity instanceof EntityLiving && entity.getDistanceSq(pos) < 120.0D)
+            	if (entity instanceof EntityLiving && entity.getDistanceSq(pos) < rangeSq)
                 	((EntityLiving)entity).tasks.taskEntries.forEach(task -> {
                 		if (task.action instanceof EntityAITakeCover) ((EntityAITakeCover)task.action).isAlert = true;
                 	});
         }
+    }
+
+    public boolean shouldAlert() {
+        WeatherManager manager = ServerTickHandler.getWeatherSystemForDim(world.provider.getDimension());
+        if(manager == null) {
+            return false;
+        }
+        Vec3 pos = new Vec3(getPos().getX(), getPos().getY(), getPos().getZ());
+        return manager.getWorstWeather(pos, ConfigMisc.siren_scan_range, Stage.TORNADO.getStage(), Integer.MAX_VALUE) != null;
     }
 }
