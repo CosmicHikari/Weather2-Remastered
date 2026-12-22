@@ -66,7 +66,7 @@ public class NormalStormRenderer extends AbstractWeatherRenderer
 	{
 		if (!(system instanceof StormObject)) return;
 		StormObject storm = (StormObject) this.system;
-		double gapRadius = storm.stormType == StormType.WATER.ordinal() ? (storm.size / 1.75D) : (storm.size / Maths.random(2.25D, 1.5D)); // Gets a random radius to use as a visual gap
+		double gapRadius = storm.stormType == StormType.WATER.ordinal() ? (storm.size / 1.75D) : (storm.size / Maths.random(1.5D, 2.25D)); // Gets a random radius to use as a visual gap
 		EntityPlayer entP = Minecraft.getMinecraft().player;
 		IBlockState state = ConfigCoroUtil.optimizedCloudRendering ? Blocks.AIR.getDefaultState() : ChunkUtils.getBlockState(manager.getWorld(), (int) storm.pos_funnel_base.posX, (int) storm.pos_funnel_base.posY - 1, (int) storm.pos_funnel_base.posZ);
 		Material material = state.getMaterial();
