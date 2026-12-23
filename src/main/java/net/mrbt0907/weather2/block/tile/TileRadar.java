@@ -33,6 +33,7 @@ public class TileRadar extends TileEntity implements ITickable
 	public boolean showDirection = false;
 	public boolean showWindSpeed = false;
 	public boolean liveRadar = false;
+	public int radarMode = 0;
 	
 	//Render Variables
 	public float fadeRate = 0.05F;
@@ -50,7 +51,9 @@ public class TileRadar extends TileEntity implements ITickable
 	public IWeatherDetectable system = null;
 	public List<GuiRadarObject> systems = new ArrayList<>();
 	
-	public TileRadar() {}
+	public TileRadar() {
+		refresh();
+	}
 	
 	public TileRadar(int tier)
 	{
@@ -109,58 +112,59 @@ public class TileRadar extends TileEntity implements ITickable
 		}
 	}
 	
-	@SideOnly(Side.CLIENT)
+		@SideOnly(Side.CLIENT)
 	public void tickClient()
 	{
-		if (world.getTotalWorldTime() % pingRate == 0)
+		if (world != null && world.getTotalWorldTime() % pingRate == 0)
 		{
-			if (ConfigMisc.debug_mode_radar)
+			net.mrbt0907.weather2.client.weather.WeatherManagerClient wm = net.mrbt0907.weather2.client.event.ClientTickHandler.weatherManager;
+			if (wm == null) return;
+
+			boolean debug = ConfigMisc.debug_mode_radar;
+			Vec3 radarPos = new Vec3(getPos().getX(), getPos().getY(), getPos().getZ());
+
+			if (debug)
 			{
-				WeatherObject system = net.mrbt0907.weather2.client.event.ClientTickHandler.weatherManager.getClosestWeather(new Vec3(getPos().getX(), getPos().getY(), getPos().getZ()), pingRange);
-				this.system = (system == null || system.isDead ? null : system);
-			}
-			else
-				system = null;
-				
-			
-			if (ConfigMisc.debug_mode_radar)
-			{
-				systems.clear();
-				for (FrontObject front : net.mrbt0907.weather2.client.event.ClientTickHandler.weatherManager.getFronts())
-					if (!front.isGlobal())
-					{
-						if (Maths.distanceSq(getPos().getX(), getPos().getY(), getPos().getZ(), front.pos.posX, getPos().getY(), front.pos.posZ) <= pingRange)
-						{
-							systems.add(new GuiRadarObject(front));
-							front.getWeatherObjects().forEach(so -> {if (Maths.distanceSq(getPos().getX(), getPos().getY(), getPos().getZ(), so.pos.posX, getPos().getY(), so.pos.posZ) <= pingRange) systems.add(new GuiRadarObject(so));});
-						}
-					}
-					else
-						front.getWeatherObjects().forEach(so -> {if (Maths.distanceSq(getPos().getX(), getPos().getY(), getPos().getZ(), so.pos.posX, getPos().getY(), so.pos.posZ) <= pingRange) systems.add(new GuiRadarObject(so));});
+				WeatherObject closest = wm.getClosestWeather(radarPos, pingRange);
+				this.system = (closest == null || closest.isDead ? null : closest);
 			}
 			else
 			{
-				systems.clear();
-				for (FrontObject front : net.mrbt0907.weather2.client.event.ClientTickHandler.weatherManager.getFronts())
-					if (!front.isGlobal())
-					{
-						if (Maths.distanceSq(getPos().getX(), getPos().getY(), getPos().getZ(), front.pos.posX, getPos().getY(), front.pos.posZ) <= pingRange)
-						{
-							systems.add(new GuiRadarObject(front));
-							front.getWeatherObjects().forEach(so -> {if (!so.type.equals(Type.CLOUD) && Maths.distanceSq(getPos().getX(), getPos().getY(), getPos().getZ(), so.pos.posX, getPos().getY(), so.pos.posZ) <= pingRange) systems.add(new GuiRadarObject(so));});
-						}
-					}
-					else
-						front.getWeatherObjects().forEach(so -> {if (!so.type.equals(Type.CLOUD) && Maths.distanceSq(getPos().getX(), getPos().getY(), getPos().getZ(), so.pos.posX, getPos().getY(), so.pos.posZ) <= pingRange) systems.add(new GuiRadarObject(so));});
+				this.system = null;
 			}
-			
+
+			systems.clear();
+			for (FrontObject front : wm.getFronts())
+			{
+				if (front == null) continue;
+
+				if (!front.isGlobal())
+				{
+					if (Maths.distanceSq(radarPos.posX, radarPos.posY, radarPos.posZ, front.pos.posX, radarPos.posY, front.pos.posZ) <= pingRange)
+					{
+						systems.add(new GuiRadarObject(front));
+						front.getWeatherObjects().forEach(so -> {
+							if (so != null && (debug || !so.type.equals(Type.CLOUD)) && Maths.distanceSq(radarPos.posX, radarPos.posY, radarPos.posZ, so.pos.posX, radarPos.posY, so.pos.posZ) <= pingRange)
+								systems.add(new GuiRadarObject(so));
+						});
+					}
+				}
+				else
+				{
+					front.getWeatherObjects().forEach(so -> {
+						if (so != null && (debug || !so.type.equals(Type.CLOUD)) && Maths.distanceSq(radarPos.posX, radarPos.posY, radarPos.posZ, so.pos.posX, radarPos.posY, radarPos.posZ) <= pingRange)
+							systems.add(new GuiRadarObject(so));
+					});
+				}
+			}
+
 			pingLength = pingMaxLength;
 			renderAlpha = 1.0F;
 		}
 
 		if (pingLength == 0 && renderAlpha > 0.1F)
 			renderAlpha -= fadeRate;
-		
+
 		if (pingLength > 0)
 			pingLength--;
 	}
@@ -175,6 +179,7 @@ public class TileRadar extends TileEntity implements ITickable
     {
     	tag = super.writeToNBT(tag);
     	tag.setInteger("tier", tier);
+    	tag.setInteger("radarMode", radarMode);
         return tag;
     }
 
@@ -187,5 +192,6 @@ public class TileRadar extends TileEntity implements ITickable
         	fadeRate = tier == 0 ? 0.0035F : tier == 1 ? 0.001F : 0.0005F;
         }
         refresh();
+        radarMode = tag.getInteger("radarMode");
     }
 }
