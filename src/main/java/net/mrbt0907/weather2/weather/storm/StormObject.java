@@ -446,9 +446,7 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 					i1 = updateLCG >> 2;
 					xxx = i1 & 15;
 					zzz = i1 >> 8 & 15;
-					double d0 = pos.posX - (xx + xxx);
-					double d2 = pos.posZ - (zz + zzz);
-					if ((double)MathHelper.sqrt(d0 * d0 + d2 * d2) > size)
+					if(warpedDistance(xx + xxx, zz + zzz) > size)
 						continue;
 					
 					setBlockHeight = world.getPrecipitationHeight(new BlockPos(xxx + x, 0, zzz + z)).getY();
@@ -1154,29 +1152,6 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 		return getDownfall() * mult;
 	}
 
-	/**Redistributes intensity within the footprint without moving the edge: where the base is 0, it remains 0*/
-	private float structuredFactor(Vec3 pos)
-	{
-		double dx = pos.posX - this.pos.posX;
-		double dz = pos.posZ - this.pos.posZ;
-		double r = Math.sqrt(dx * dx + dz * dz);
-		if(r < 1.0D) return 1.0F;
-		double ux = dx / r;
-		double uz = dz / r;
-		double mx = motion.posX;
-		double mz = motion.posZ;
-		double ms = Math.sqrt(mx * mx + mz * mz);
-		double along = ms > 1.0E-4D ? (ux * mx + uz * mz) / ms : 0.0D;
-		double f = 1.0D + 0.35D * along;
-		if(stage >= Stage.SEVERE.getStage())
-		{
-			double ang = Math.atan2(uz, ux);
-			double phase = (getUUID().getLeastSignificantBits() & 0xFFL) / 255.0D * (Math.PI * 2.0D);
-			f *= 1.0D + 0.30D * Math.sin(2.0D * ang + phase);
-		}
-		return (float) Math.max(0.35D, Math.min(1.6D, f));
-	}
-
 	/**Storm shape parameter, 0..1 scaled to [min,max]. Derived from the UUID*/
 	private double shapeParam(int index, double min, double max)
 	{
@@ -1229,7 +1204,7 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 	@Override
 	public float getDownfall(BlockPos pos)
 	{
-		float distance = Math.max((float) pos.getDistance((int)this.pos.posX, pos.getY(), (int)this.pos.posZ) - size * 0.75F, 0.0F);
+		float distance = Math.max((float) warpedDistance(pos.getX(), pos.getZ()) - size * 0.75F, 0.0F);
 		float mult = 1.0F - Math.min(distance / (size * 0.25F), 1.0F);
 		return getDownfall() * mult;
 	}
