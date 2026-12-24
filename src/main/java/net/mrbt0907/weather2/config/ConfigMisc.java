@@ -38,11 +38,13 @@ public class ConfigMisc implements IConfigEX {
 	@DoubleRange(min=0.0D)
 	@Comment("How far do Pulse Doppler Radars sense storms?")
 	public static double pulse_doppler_radar_range = 2048.0D;
-
 	@Permission(0)
 	@IntegerRange(min = 32, max = 128)
 	@Comment("Resolution of the reflectivity and velocity radar grids. Higher is sharper but costs more per ping.")
 	public static int radar_grid_resolution = 96;
+	@Permission(0)
+	@Comment("Paints the light-rain footprint (the pale green area) around the echo cores. Off shows only the cores.")
+	public static boolean radar_show_drizzle = false;
 	
 	//Weather
 	@Hidden

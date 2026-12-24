@@ -340,10 +340,11 @@ public class RadarReflectivity {
 	}
 
 	private static double gate(double dbz, float real) {
-		if(real <= 0.0F) return 0.0D;
+		if(dbz <= 0.0D) return 0.0D;
+		if(real <= 0.0F) return ConfigMisc.radar_show_drizzle ? dbz * 0.35D : 0.0D;
 		double realDbz = 10.0D * Math.log10(200.0D * Math.pow(Math.pow(real / 100.0D, 3.0D) * 0.2D, 1.6D) + 1.0D);
 		double out = Math.max(dbz * 0.7D, Math.min(dbz, realDbz + 12.0D));
-		return Math.max(out, 11.0D);
+		return ConfigMisc.radar_show_drizzle ? Math.max(out, 11.0D) : out;
 	}
 	public static int tornadoVariant(StormObject so) {
 		return (int) Math.abs(so.getUUID().getMostSignificantBits() % 3L);
