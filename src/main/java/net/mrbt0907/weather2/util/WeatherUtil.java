@@ -71,8 +71,9 @@ public class WeatherUtil {
 	
 	public static float getHumidity(World world, BlockPos pos)
 	{
-		float a = getTemperature(world, pos);
 		float b = CoroUtilCompatibility.getAdjustedTemperature(world, world.getBiome(pos), pos);
+		if(b <= 0.0F) return 0.0F;
+		float a = getTemperature(world, pos);
 		return Math.max((a / b) - Maths.clamp(a - 1.0F, 0.0F, 1.0F), 0.0F);
 	}
 }
