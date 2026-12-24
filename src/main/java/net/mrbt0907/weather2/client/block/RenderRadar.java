@@ -229,16 +229,18 @@ public class RenderRadar extends TileEntitySpecialRenderer<TileEntity>
 			double offX = so.pos.posX - pos.getX();
 			double offZ = so.pos.posZ - pos.getZ();
 			if(Math.abs(offX) > half || Math.abs(offZ) > half) continue;
-			RadarForecast.drawCone(x, y, z, so, offX, offZ, range, plate);
-			double speed = RadarForecast.speed(so);
-			double length = RadarForecast.trackLength(so, range);
+			double mx = so.motion.posX;
+			double mz = so.motion.posZ;
+			RadarForecast.drawCone(x, y, z, mx, mz, offX, offZ, range, plate);
+			double speed = RadarForecast.speed(mx, mz);
+			double length = RadarForecast.trackLength(speed, range);
 			double tipX = offX;
 			double tipZ = offZ;
-			
+
 			if(speed > 0.002D)
 			{
-				tipX += so.motion.posX / speed * length;
-				tipZ += so.motion.posZ / speed * length;
+				tipX += mx / speed * length;
+				tipZ += mz / speed * length;
 			}
 
 			double scale = plate / range;
@@ -246,9 +248,9 @@ public class RenderRadar extends TileEntitySpecialRenderer<TileEntity>
 			double pz = Math.max(-plate / 2.0D, Math.min(plate / 2.0D, tipZ)) * scale;
 			GlStateManager.pushMatrix();
 			GlStateManager.translate(px, 0.0D, pz);
-			String heading = RadarForecast.heading(so);
+			String heading = RadarForecast.heading(mx, mz);
 			renderLivingLabel("\u00A7f" + heading, x, y + 1.45F, z, 1, font.getStringWidth(heading), 5, playerViewY, alpha);
-			String eta = RadarForecast.etaText(so, offX, offZ);
+			String eta = RadarForecast.etaText(mx, mz, offX, offZ);
 			if(eta != null)
 				renderLivingLabel("\u00A7c" + eta, x, y + 1.35F, z, 1, font.getStringWidth(eta), 5, playerViewY, alpha);
 			GlStateManager.popMatrix();
@@ -267,6 +269,8 @@ public class RenderRadar extends TileEntitySpecialRenderer<TileEntity>
 			RadarVelocity.Marker mark = marks.get(i);
 			double ox = (mark.wx - pos.getX()) * scale;
 			double oz = (mark.wz - pos.getZ()) * scale;
+			// To demonstrate the shape
+			// String tag = (mark.tornadic ? "\u00A7cTVS " + RadarReflectivity.variantName(mark.variant) + " " : "\u00A76MESO ") + (int) mark.shear + " m/s";
 			String tag = (mark.tornadic ? "\u00A7cTVS " : "\u00A76MESO ") + (int) mark.shear + " m/s";
 			GlStateManager.pushMatrix();
 			GlStateManager.translate(ox, 0.0D, oz);

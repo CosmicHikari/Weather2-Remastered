@@ -1,13 +1,13 @@
 package net.mrbt0907.weather2.client.radar;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-
-import org.lwjgl.opengl.GL11;
+import java.util.UUID;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BufferBuilder;
@@ -21,28 +21,29 @@ import net.minecraftforge.fml.relauncher.SideOnly;
 import net.mrbt0907.weather2.api.weather.WeatherEnum.Stage;
 import net.mrbt0907.weather2.block.tile.TileRadar;
 import net.mrbt0907.weather2.client.event.ClientTickHandler;
+import net.mrbt0907.weather2.config.ConfigMisc;
+import net.mrbt0907.weather2.util.Maths.Vec3;
 import net.mrbt0907.weather2.weather.storm.FrontObject;
 import net.mrbt0907.weather2.weather.storm.StormObject;
 import net.mrbt0907.weather2.weather.storm.WeatherObject;
-import net.mrbt0907.weather2.util.Maths.Vec3;
 
 // idk but it works and I'm sure it has more bugs than anything else
 @SideOnly(Side.CLIENT)
 public class RadarReflectivity {
-	public static final int GRID = 96;
+	public static final int GRID = ConfigMisc.radar_grid_resolution;
 	public static final double HAIL_CORE_FRACTION = 0.45D;
 	private static final Map<Long, RadarReflectivity> CACHE = new HashMap<Long, RadarReflectivity>();
+	private final List<StormSnap> snaps = new ArrayList<StormSnap>();
 	private static World lastWorld = null;
 	private static final int[] SNOW_COL = {0xA8D8F0, 0x6FB6E0, 0x3D8FC4, 0xE8F4FF};
+	private static final double[] DBZ = {15.0D, 20.0D, 25.0D, 30.0D, 35.0D, 40.0D, 45.0D, 50.0D, 55.0D, 60.0D, 65.0D, 70.0D};
+	private static final int[] COL = {8186748, 195842, 115969, 36352, 16644098, 15055872, 16618752, 16580608, 13893632, 12320768, 16253181, 9983174};
 	private final float[] colors = new float[GRID * GRID * 4];
-	private int displayList = -1;
+	private float[] mesh = new float[0];
+	private int meshVerts = 0;
 	private long lastScan = -1L;
 	private double lastUpdate = -100000.0D;
 	private double lastUse = 0.0D;
-	private float[] mesh = new float[0];
-	private int meshVerts = 0;
-	private static final double[] DBZ = {15.0D, 20.0D, 25.0D, 30.0D, 35.0D, 40.0D, 45.0D, 50.0D, 55.0D, 60.0D, 65.0D, 70.0D};
-	private static final int[] COL = {8186748, 195842, 115969, 36352, 16644098, 15055872, 16618752, 16580608, 13893632, 12320768, 16253181, 9983174};
 	public static List<StormObject> storms() {
 		List<StormObject> out = new ArrayList<StormObject>();
 		if(ClientTickHandler.weatherManager == null) return out;
@@ -54,6 +55,11 @@ public class RadarReflectivity {
 			}
 		}
 		return out;
+	}
+
+	public static List<StormSnap> snaps(BlockPos pos) {
+		RadarReflectivity grid = CACHE.get(pos.toLong());
+		return grid == null ? Collections.<StormSnap>emptyList() : grid.snaps;
 	}
 
 	public static void render(TileRadar radar, double x, double y, double z, long scanId, double now) {
@@ -104,14 +110,29 @@ public class RadarReflectivity {
 		double centerZ = pos.getZ() + 0.5D;
 		List<StormShape> shapes = new ArrayList<StormShape>();
 		for (StormObject so : storms()) {
-			if (!so.hasDownfall() && !so.isHailing())
+			if (!so.hasDownfall() && !so.isHailing()) 
 				continue;
 			double radius = Math.max(40.0D, so.size);
-			if (Math.abs(so.pos.posX - centerX) > half + radius * 1.6D)
+			if (Math.abs(so.pos.posX - centerX) > half + radius * 1.6D) 
 				continue;
-			if (Math.abs(so.pos.posZ - centerZ) > half + radius * 1.6D)
+			if (Math.abs(so.pos.posZ - centerZ) > half + radius * 1.6D) 
 				continue;
 			shapes.add(makeShape(so, worldTime));
+		}
+
+		snaps.clear();
+		for(StormObject so : storms()) {
+			if(!RadarForecast.isTracked(so)) continue;
+			if(Math.abs(so.pos.posX - centerX) > half) continue;
+			if(Math.abs(so.pos.posZ - centerZ) > half) continue;
+			StormSnap snap = new StormSnap();
+			snap.px = so.pos.posX;
+			snap.pz = so.pos.posZ;
+			snap.mx = so.motion.posX;
+			snap.mz = so.motion.posZ;
+			snap.stage = so.stage;
+			snap.id = so.getUUID();
+			snaps.add(snap);
 		}
 
 		double cell = range / GRID;
@@ -122,12 +143,11 @@ public class RadarReflectivity {
 				double wz = centerZ - half + (j + 0.5D) * cell;
 				double dbz = 0.0D;
 				boolean snow = false;
-				for (int s = 0; s < shapes.size(); s++) {
+				for(int s = 0; s < shapes.size(); s++) {
 					StormShape shape = shapes.get(s);
-					if (wx < shape.minX || wx > shape.maxX || wz < shape.minZ || wz > shape.maxZ)
-						continue;
+					if(wx < shape.minX || wx > shape.maxX || wz < shape.minZ || wz > shape.maxZ) continue;
 					double value = dbzAt(shape, wx, wz, worldTime, sample);
-					if (value > dbz) {
+					if(value > dbz) {
 						dbz = value;
 						snow = shape.storm.temperature <= 0.0F;
 					}
@@ -149,17 +169,13 @@ public class RadarReflectivity {
 		shape.cyclone = so.isCyclone() && stage >= Stage.TORNADO.getStage();
 		shape.supercell = so.isTornado() && stage >= Stage.SEVERE.getStage();
 		shape.hail = so.isHailing();
-		if (shape.supercell)
-			shape.peak = 52.0D + (shape.tornadic ? ef * 1.2D : 0.0D);
-		else if (stage >= Stage.TORNADO.getStage())
-			shape.peak = 56.0D + ef * 1.8D;
-		else if (stage >= Stage.SEVERE.getStage())
-			shape.peak = 50.0D;
-		else if (stage >= Stage.THUNDER.getStage())
-			shape.peak = 45.0D;
-		else
-			shape.peak = 30.0D + Math.min(8.0D, so.rain / 100.0D);
-		double mx = so.motion.posX, mz = so.motion.posZ;
+		if(shape.supercell) shape.peak = 52.0D + (shape.tornadic ? ef * 1.2D : 0.0D);
+		else if(stage >= Stage.TORNADO.getStage()) shape.peak = 56.0D + ef * 1.8D;
+		else if(stage >= Stage.SEVERE.getStage()) shape.peak = 50.0D;
+		else if(stage >= Stage.THUNDER.getStage()) shape.peak = 45.0D;
+		else shape.peak = 30.0D + Math.min(8.0D, so.rain / 100.0D);
+		double mx = so.motion.posX;
+		double mz = so.motion.posZ;
 		double speed = Math.sqrt(mx * mx + mz * mz);
 		if (speed < 1.0E-4D) {
 			mx = 1.0D;
@@ -173,7 +189,8 @@ public class RadarReflectivity {
 
 		if (shape.supercell) {
 			double turn = (rand(so, 4L).nextDouble() - 0.5D) * 0.9D + 0.12D * Math.sin(worldTime * 0.0015D + salt(so));
-			double cos = Math.cos(turn), sin = Math.sin(turn);
+			double cos = Math.cos(turn);
+			double sin = Math.sin(turn);
 			double nx = shape.fx * cos - shape.fz * sin;
 			double nz = shape.fx * sin + shape.fz * cos;
 			shape.fx = nx;
@@ -182,12 +199,15 @@ public class RadarReflectivity {
 			shape.hookOutside = rand(so, 3L).nextBoolean();
 		}
 
-		if (shape.cyclone) {
+		if(shape.cyclone) {
 			shape.eyeR = eyeRadius(so);
 			shape.wallR = shape.eyeR + Math.max(25.0D, so.size * 0.15D);
 		}
-
-		if (shape.tornadic) {
+		if(shape.tornadic) {
+			shape.variant = tornadoVariant(so);
+			double hookWidthMul = shape.variant == 0 ? 0.6D : shape.variant == 2 ? 1.8D : 1.0D;
+			double hookSpan = Math.PI * (shape.variant == 0 ? 1.6D : shape.variant == 2 ? 1.1D : 1.45D);
+			double hookReach = shape.variant == 0 ? 0.30D : shape.variant == 2 ? 0.45D : 0.36D;
 			double offset = shape.hookOutside ? 0.35D : 0.12D;
 			shape.cx = so.pos.posX + shape.fx * shape.radius * offset;
 			shape.cz = so.pos.posZ + shape.fz * shape.radius * offset;
@@ -200,15 +220,15 @@ public class RadarReflectivity {
 			shape.hookMaxX = -Double.MAX_VALUE;
 			shape.hookMinZ = Double.MAX_VALUE;
 			shape.hookMaxZ = -Double.MAX_VALUE;
-			double hookRadius = shape.radius * (shape.hookOutside ? 0.36D : 0.3D);
+			double hookRadius = shape.radius * hookReach;
 			double baseAngle = Math.atan2(shape.fz, shape.fx);
-			for (int i = 0; i < points; i++) {
+			for(int i = 0; i < points; i++) {
 				double t = (double) i / (points - 1);
-				double angle = baseAngle - (1.0D - t) * Math.PI * 1.45D;
+				double angle = baseAngle - (1.0D - t) * hookSpan;
 				double dist = hookRadius * (0.18D + 0.82D * t);
 				shape.hookX[i] = so.pos.posX + Math.cos(angle) * dist;
 				shape.hookZ[i] = so.pos.posZ + Math.sin(angle) * dist;
-				shape.hookW[i] = Math.max(10.0D, shape.radius * (0.045D + 0.08D * t));
+				shape.hookW[i] = Math.max(10.0D, shape.radius * (0.045D + 0.08D * t) * hookWidthMul);
 				shape.hookDbz[i] = shape.peak - 4.0D - 12.0D * (1.0D - t);
 				double pad = shape.hookW[i] * 1.6D;
 				shape.hookMinX = Math.min(shape.hookMinX, shape.hookX[i] - pad);
@@ -224,31 +244,33 @@ public class RadarReflectivity {
 		return shape;
 	}
 
-	private static double dbzAt(StormShape shape, double wx, double wz, long worldTime, Vec3 sample) {
+	private static double dbzAt(StormShape shape, double wx, double wz, long worldTime, Vec3 sample)
+	{
 		sample.posX = wx;
 		sample.posZ = wz;
 		float real = shape.storm.getDownfall(sample);
-		if (real <= 0.0F && !shape.hail)
-			return 0.0D;
+		if(real <= 0.0F && !shape.hail) return 0.0D;
 		double seed = salt(shape.storm) * 17.13D;
 		double drift = worldTime * 0.002D;
 		double noiseA = fbm(wx / 70.0D + seed, wz / 70.0D - seed + drift);
 		double noiseB = fbm(wx / 25.0D - seed * 0.7D + drift, wz / 25.0D + seed);
 		double dbz = 0.0D;
-		if (shape.cyclone) {
+		if(shape.cyclone) {
 			double cdx = wx - shape.storm.pos.posX;
 			double cdz = wz - shape.storm.pos.posZ;
 			double dist = Math.sqrt(cdx * cdx + cdz * cdz);
 			double norm = dist / (shape.radius * 1.4D);
-			if (norm < 1.2D) {
+			if(norm < 1.2D) {
 				double angle = Math.atan2(cdz, cdx);
 				double band = Math.cos(2.0D * angle + norm * 9.0D + noiseA);
 				double value = shape.peak - 38.0D * norm + band * 10.0D + noiseB * 4.0D;
-				if (shape.eyeR > 0.0D && dist < shape.eyeR) {
+				if(shape.eyeR > 0.0D && dist < shape.eyeR) {
 					double t = dist / shape.eyeR;
 					value = 5.0D + (shape.peak - 5.0D) * Math.pow(t, 8.0D);
-				} else if (dist < shape.wallR)
+				}
+				else if(dist < shape.wallR) {
 					value = shape.peak - 2.0D + noiseB * 3.0D;
+				}
 				dbz = Math.max(dbz, value);
 			}
 			return gate(dbz, real);
@@ -257,64 +279,82 @@ public class RadarReflectivity {
 		double dz = wz - shape.cz;
 		double along = dx * shape.fx + dz * shape.fz;
 		double cross = -dx * shape.fz + dz * shape.fx;
-		double radiusAlong = shape.radius
-				* (shape.tornadic ? (along >= 0.0D ? 1.15D : (shape.hookOutside ? 0.5D : 0.95D)) : 1.0D)
-				* shape.stretch;
+		double radiusAlong = shape.radius * (shape.tornadic ? (along >= 0.0D ? 1.15D : (shape.hookOutside ? 0.5D : 0.95D)) : 1.0D) * shape.stretch;
 		double radiusCross = shape.radius * (shape.tornadic ? 0.75D : 0.9D) / Math.sqrt(shape.stretch);
-		double norm = Math
-				.sqrt((along / radiusAlong) * (along / radiusAlong) + (cross / radiusCross) * (cross / radiusCross));
+		double norm = Math.sqrt((along / radiusAlong) * (along / radiusAlong) + (cross / radiusCross) * (cross / radiusCross));
 		norm *= 1.0D + 0.28D * noiseA;
-
-		if (norm < 1.3D) {
+		if(norm < 1.3D) {
 			double value = shape.peak - 40.0D * Math.pow(norm, 1.35D) + noiseB * 6.0D;
-			if (shape.hail)
-				value += 16.0D * Math.exp(-(norm / 0.75D) * (norm / 0.75D));
-			if (shape.tornadic) {
+			if(shape.hail) {
+				double wide = largeHail(shape.storm) ? 1.4D : 1.0D;
+				double boost = largeHail(shape.storm) ? 22.0D : 16.0D;
+				value += boost * Math.exp(-(norm / (0.75D * wide)) * (norm / (0.75D * wide)));
+			}
+			if(shape.tornadic) {
 				double sdx = wx - shape.storm.pos.posX;
 				double sdz = wz - shape.storm.pos.posZ;
 				double coreDist = Math.sqrt(sdx * sdx + sdz * sdz);
-				double coreRadius = shape.radius * 0.3D;
-				if (coreDist < coreRadius)
+				double coreRadius = (6.0D + shape.radius * 0.035D) * (shape.variant == 2 ? 2.0D : shape.variant == 0 ? 0.6D : 1.0D);
+				if(coreDist < coreRadius) {
 					value -= 28.0D * (1.0D - coreDist / coreRadius);
+				}
 			}
 			dbz = Math.max(dbz, value);
 		}
 
-		if (shape.tornadic && shape.hookX != null && wx >= shape.hookMinX && wx <= shape.hookMaxX
-				&& wz >= shape.hookMinZ && wz <= shape.hookMaxZ) {
+		if(shape.tornadic && shape.hookX != null && wx >= shape.hookMinX && wx <= shape.hookMaxX && wz >= shape.hookMinZ && wz <= shape.hookMaxZ) {
 			double best = 1.0E9D;
 			int bestIndex = 0;
-			for (int i = 0; i < shape.hookX.length; i++) {
+			for(int i = 0; i < shape.hookX.length; i++) {
 				double hdx = wx - shape.hookX[i];
 				double hdz = wz - shape.hookZ[i];
 				double hNorm = Math.sqrt(hdx * hdx + hdz * hdz) / shape.hookW[i];
-				if (hNorm < best) {
+				if(hNorm < best) {
 					best = hNorm;
 					bestIndex = i;
 				}
 			}
-			if (best < 1.6D)
-				dbz = Math.max(dbz, shape.hookDbz[bestIndex] - 18.0D * best * best + noiseB * 4.0D);
-
-			if (shape.ef >= 2) {
+			if(best < 1.6D) dbz = Math.max(dbz, shape.hookDbz[bestIndex] - 18.0D * best * best + noiseB * 4.0D);
+			if(shape.ef >= 2) {
 				double sdx = wx - shape.storm.pos.posX;
 				double sdz = wz - shape.storm.pos.posZ;
 				double coreDist = Math.sqrt(sdx * sdx + sdz * sdz);
 				double coreRadius = 6.0D + shape.radius * 0.035D;
-				if (coreDist < coreRadius)
+				if(coreDist < coreRadius) {
 					dbz = Math.max(dbz, 64.0D + shape.ef * 1.5D - 10.0D * (coreDist / coreRadius));
+				}
+			}
+		}
+
+		// debris
+		if(shape.tornadic && shape.storm.flyingBlocks > 20) {
+			double ddx = wx - shape.storm.posGround.posX;
+			double ddz = wz - shape.storm.posGround.posZ;
+			double dd = Math.sqrt(ddx * ddx + ddz * ddz);
+			double dr = 20.0D + shape.radius * 0.1D;
+			if(dd < dr) {
+				dbz = Math.max(dbz, 55.0D + 10.0D * (1.0D - dd / dr));
 			}
 		}
 		return gate(dbz, real);
 	}
 
 	private static double gate(double dbz, float real) {
-		if (dbz <= 0.0D)
-			return 0.0D;
-		if (real <= 0.0F)
-			return dbz * 0.35D;
+		if(real <= 0.0F) return 0.0D;
 		double realDbz = 10.0D * Math.log10(200.0D * Math.pow(Math.pow(real / 100.0D, 3.0D) * 0.2D, 1.6D) + 1.0D);
-		return Math.max(dbz * 0.7D, Math.min(dbz, realDbz + 12.0D));
+		double out = Math.max(dbz * 0.7D, Math.min(dbz, realDbz + 12.0D));
+		return Math.max(out, 11.0D);
+	}
+	public static int tornadoVariant(StormObject so) {
+		return (int) Math.abs(so.getUUID().getMostSignificantBits() % 3L);
+	}
+
+	public static boolean largeHail(StormObject so) {
+		return Math.abs(so.getUUID().getLeastSignificantBits() % 100L) < 30L;
+	}
+
+	public static String variantName(int variant) {
+		return variant == 0 ? "rope" : variant == 2 ? "wedge" : "cone";
 	}
 
 	private static Random rand(StormObject so, long salt) {
@@ -341,56 +381,29 @@ public class RadarReflectivity {
 	}
 
 	private static double noise(double x, double z) {
-		int ix = (int) Math.floor(x), iz = (int) Math.floor(z);
-		double fx = x - ix, fz = z - iz;
+		int ix = (int) Math.floor(x);
+		int iz = (int) Math.floor(z);
+		double fx = x - ix;
+		double fz = z - iz;
 		double sx = fx * fx * (3.0D - 2.0D * fx);
 		double sz = fz * fz * (3.0D - 2.0D * fz);
-		return (hash(ix, iz) * (1.0D - sx) + hash(ix + 1, iz) * sx) * (1.0D - sz)
-				+ (hash(ix, iz + 1) * (1.0D - sx) + hash(ix + 1, iz + 1) * sx) * sz;
+		return (hash(ix, iz) * (1.0D - sx) + hash(ix + 1, iz) * sx) * (1.0D - sz) + (hash(ix, iz + 1) * (1.0D - sx) + hash(ix + 1, iz + 1) * sx) * sz;
 	}
 
 	private static double fbm(double x, double z) {
-		return noise(x, z) * 0.6D + noise(x * 2.1D + 5.3D, z * 2.1D - 1.7D) * 0.3D
-				+ noise(x * 4.3D - 2.2D, z * 4.3D + 7.1D) * 0.1D;
-	}
-
-	private static class StormShape {
-		StormObject storm;
-		double cx, cz, radius, peak, fx, fz;
-		double stretch = 1.0D;
-		double eyeR, wallR;
-		boolean tornadic, cyclone, supercell, hookOutside, hail;
-		int ef;
-		double minX, maxX, minZ, maxZ;
-		double hookMinX, hookMaxX, hookMinZ, hookMaxZ;
-		double[] hookX, hookZ, hookW, hookDbz;
-
-		void bounds() {
-			double pad = radius * 2.5D;
-			minX = cx - pad;
-			maxX = cx + pad;
-			minZ = cz - pad;
-			maxZ = cz + pad;
-		}
-	}
-
-	private static double toDbz(float rain, float hail) {
-		double z = 0.0D;
-		if (rain > 0.0F) {
-			double rate = Math.pow(rain / 100.0D, 3.0D) * 0.2D;
-			if (rate > 0.0D)
-				z += 200.0D * Math.pow(rate, 1.6D);
-		}
-		if (hail > 100.0F) {
-			double dbzHail = Math.min(70.0D, 45.0D + (hail - 100.0D) * 0.15D);
-			z += Math.pow(10.0D, dbzHail / 10.0D);
-		}
-		return z <= 0.0D ? 0.0D : 10.0D * Math.log10(z);
+		return noise(x, z) * 0.6D + noise(x * 2.1D + 5.3D, z * 2.1D - 1.7D) * 0.3D + noise(x * 4.3D - 2.2D, z * 4.3D + 7.1D) * 0.1D;
 	}
 
 	private static void toColor(double dbz, float[] out, int index, boolean snow) {
-		if (dbz < DBZ[0]) {
-			out[index + 3] = 0.0F;
+		if(dbz < DBZ[0]) {
+			if(dbz <= 0.0D) {
+				out[index + 3] = 0.0F;
+				return;
+			}
+			out[index] = 0.55F;
+			out[index + 1] = 0.75F;
+			out[index + 2] = 0.60F;
+			out[index + 3] = 0.35F;
 			return;
 		}
 		int color;
@@ -403,112 +416,6 @@ public class RadarReflectivity {
 					color = COL[i];
 					break;
 				}
-			}
-		}
-		out[index] = (color >> 16 & 0xFF) / 255.0F;
-		out[index + 1] = (color >> 8 & 0xFF) / 255.0F;
-		out[index + 2] = (color & 0xFF) / 255.0F;
-		out[index + 3] = dbz < 20.0D ? 0.55F : 0.85F;
-	}
-
-	private static double dbzAt(Shape shape, double wx, double wz, long worldTime) {
-		if (shape.cloud) {
-			double dx = wx - shape.cx;
-			double dz = wz - shape.cz;
-			double norm = Math.sqrt(dx * dx + dz * dz) / shape.radius;
-			return norm >= 1.0D ? 0.0D : shape.peak - 3.0D * norm * norm;
-		}
-
-		double seed = salt(shape.storm) * 17.13D;
-		double drift = worldTime * 0.002D;
-		double noiseA = fbm(wx / 70.0D + seed, wz / 70.0D - seed + drift);
-		double noiseB = fbm(wx / 25.0D - seed * 0.7D + drift, wz / 25.0D + seed);
-		double dbz = 0.0D;
-
-		if (shape.cyclone) {
-			double cdx = wx - shape.storm.pos.posX;
-			double cdz = wz - shape.storm.pos.posZ;
-			double dist = Math.sqrt(cdx * cdx + cdz * cdz);
-			double norm = dist / (shape.radius * 1.4D);
-			if (norm < 1.2D) {
-				double angle = Math.atan2(cdz, cdx);
-				double band = Math.cos(2.0D * angle + norm * 9.0D + noiseA);
-				double value = shape.peak - 38.0D * norm + band * 10.0D + noiseB * 4.0D;
-				if (shape.eyeR > 0.0D && dist < shape.eyeR) {
-					double t = dist / shape.eyeR;
-					value = 5.0D + (shape.peak - 5.0D) * Math.pow(t, 8.0D);
-				} else if (dist < shape.wallR)
-					value = shape.peak - 2.0D + noiseB * 3.0D;
-				dbz = Math.max(dbz, value);
-			}
-			return dbz;
-		}
-
-		double dx = wx - shape.cx;
-		double dz = wz - shape.cz;
-		double along = dx * shape.fx + dz * shape.fz;
-		double cross = -dx * shape.fz + dz * shape.fx;
-		double radiusAlong = shape.radius
-				* (shape.tornadic ? (along >= 0.0D ? 1.15D : (shape.hookOutside ? 0.5D : 0.95D)) : 1.0D)
-				* shape.stretch;
-		double radiusCross = shape.radius * (shape.tornadic ? 0.75D : 0.9D) / Math.sqrt(shape.stretch);
-		double norm = Math
-				.sqrt((along / radiusAlong) * (along / radiusAlong) + (cross / radiusCross) * (cross / radiusCross));
-		norm *= 1.0D + 0.28D * noiseA;
-
-		if (norm < 1.3D) {
-			double value = shape.peak - 40.0D * Math.pow(norm, 1.35D) + noiseB * 6.0D;
-			if (shape.hail)
-				value += 16.0D * Math.exp(-(norm / 0.75D) * (norm / 0.75D));
-			if (shape.tornadic) {
-				double sdx = wx - shape.storm.pos.posX;
-				double sdz = wz - shape.storm.pos.posZ;
-				double coreDist = Math.sqrt(sdx * sdx + sdz * sdz);
-				double coreRadius = shape.radius * 0.3D;
-				if (coreDist < coreRadius)
-					value -= 28.0D * (1.0D - coreDist / coreRadius);
-			}
-			dbz = Math.max(dbz, value);
-		}
-
-		if (shape.tornadic && shape.hookX != null && wx >= shape.hookMinX && wx <= shape.hookMaxX
-				&& wz >= shape.hookMinZ && wz <= shape.hookMaxZ) {
-			double best = 1.0E9D;
-			int bestIndex = 0;
-			for (int i = 0; i < shape.hookX.length; i++) {
-				double hdx = wx - shape.hookX[i];
-				double hdz = wz - shape.hookZ[i];
-				double hNorm = Math.sqrt(hdx * hdx + hdz * hdz) / shape.hookW[i];
-				if (hNorm < best) {
-					best = hNorm;
-					bestIndex = i;
-				}
-			}
-			if (best < 1.6D)
-				dbz = Math.max(dbz, shape.hookDbz[bestIndex] - 18.0D * best * best + noiseB * 4.0D);
-
-			if (shape.ef >= 2) {
-				double sdx = wx - shape.storm.pos.posX;
-				double sdz = wz - shape.storm.pos.posZ;
-				double coreDist = Math.sqrt(sdx * sdx + sdz * sdz);
-				double coreRadius = 6.0D + shape.radius * 0.035D;
-				if (coreDist < coreRadius)
-					dbz = Math.max(dbz, 64.0D + shape.ef * 1.5D - 10.0D * (coreDist / coreRadius));
-			}
-		}
-		return dbz;
-	}
-
-	private static void toColor(double dbz, float[] out, int index) {
-		if (dbz < DBZ[0]) {
-			out[index + 3] = 0.0F;
-			return;
-		}
-		int color = COL[COL.length - 1];
-		for (int i = DBZ.length - 1; i >= 0; i--) {
-			if (dbz >= DBZ[i]) {
-				color = COL[i];
-				break;
 			}
 		}
 		out[index] = (color >> 16 & 0xFF) / 255.0F;
@@ -535,9 +442,13 @@ public class RadarReflectivity {
 				float a = colors[c + 3];
 				if (a <= 0.0F)
 					continue;
-				float r = colors[c], g = colors[c + 1], b = colors[c + 2];
-				float x0 = -0.5F + i * step, z0 = -0.5F + j * step;
-				float x1 = x0 + step, z1 = z0 + step;
+				float r = colors[c];
+				float g = colors[c + 1];
+				float b = colors[c + 2];
+				float x0 = -0.5F + i * step;
+				float z0 = -0.5F + j * step;
+				float x1 = x0 + step;
+				float z1 = z0 + step;
 				p = vert(p, x0, z0, r, g, b, a);
 				p = vert(p, x0, z1, r, g, b, a);
 				p = vert(p, x1, z1, r, g, b, a);
@@ -545,6 +456,46 @@ public class RadarReflectivity {
 			}
 		}
 		meshVerts = cells * 4;
+	}
+
+	private int vert(int p, float x, float z, float r, float g, float b, float a) {
+		mesh[p++] = x;
+		mesh[p++] = 0.0F;
+		mesh[p++] = z;
+		mesh[p++] = r;
+		mesh[p++] = g;
+		mesh[p++] = b;
+		mesh[p++] = a;
+		return p;
+	}
+
+	private void draw(double x, double y, double z, float plate) {
+		if(meshVerts == 0) return;
+		GlStateManager.pushMatrix();
+		GlStateManager.translate((float) x + 0.5F, (float) y + 1.105F, (float) z + 0.5F);
+		GlStateManager.scale(plate, 1.0F, plate);
+		GlStateManager.disableLighting();
+		GlStateManager.enableBlend();
+		GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+		GlStateManager.depthMask(false);
+		GlStateManager.disableTexture2D();
+		GlStateManager.disableCull();
+		GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+		Tessellator tess = Tessellator.getInstance();
+		BufferBuilder buf = tess.getBuffer();
+		buf.begin(7, DefaultVertexFormats.POSITION_COLOR);
+		for(int i = 0; i < meshVerts; i++) {
+			int p = i * 7;
+			buf.pos(mesh[p], mesh[p + 1], mesh[p + 2]).color(mesh[p + 3], mesh[p + 4], mesh[p + 5], mesh[p + 6]).endVertex();
+		}
+		tess.draw();
+		GlStateManager.enableCull();
+		GlStateManager.depthMask(true);
+		GlStateManager.enableTexture2D();
+		GlStateManager.enableLighting();
+		GlStateManager.disableBlend();
+		GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+		GlStateManager.popMatrix();
 	}
 
 	public static void drawSweep(TileRadar radar, double x, double y, double z, double now) {
@@ -583,51 +534,6 @@ public class RadarReflectivity {
 		GlStateManager.popMatrix();
 	}
 
-	private int vert(int p, float x, float z, float r, float g, float b, float a) {
-		mesh[p++] = x;
-		mesh[p++] = 0.0F;
-		mesh[p++] = z;
-		mesh[p++] = r;
-		mesh[p++] = g;
-		mesh[p++] = b;
-		mesh[p++] = a;
-		return p;
-	}
-
-	private void draw(double x, double y, double z, float plate) {
-		if (meshVerts == 0)
-			return;
-
-		GlStateManager.pushMatrix();
-		GlStateManager.translate((float) x + 0.5F, (float) y + 1.105F, (float) z + 0.5F);
-		GlStateManager.scale(plate, 1.0F, plate);
-		GlStateManager.disableLighting();
-		GlStateManager.enableBlend();
-		GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
-		GlStateManager.depthMask(false);
-		GlStateManager.disableTexture2D();
-		GlStateManager.disableCull();
-		GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-
-		Tessellator tess = Tessellator.getInstance();
-		BufferBuilder buf = tess.getBuffer();
-		buf.begin(7, DefaultVertexFormats.POSITION_COLOR);
-		for (int i = 0; i < meshVerts; i++) {
-			int p = i * 7;
-			buf.pos(mesh[p], mesh[p + 1], mesh[p + 2]).color(mesh[p + 3], mesh[p + 4], mesh[p + 5], mesh[p + 6])
-					.endVertex();
-		}
-		tess.draw();
-
-		GlStateManager.enableCull();
-		GlStateManager.depthMask(true);
-		GlStateManager.enableTexture2D();
-		GlStateManager.enableLighting();
-		GlStateManager.disableBlend();
-		GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-		GlStateManager.popMatrix();
-	}
-
 	private void deleteList() {
 		mesh = new float[0];
 		meshVerts = 0;
@@ -639,13 +545,14 @@ public class RadarReflectivity {
 		CACHE.clear();
 	}
 
-	private static class Shape {
+	private static class StormShape {
 		StormObject storm;
 		double cx, cz, radius, peak, fx, fz;
 		double stretch = 1.0D;
 		double eyeR, wallR;
-		boolean tornadic, cyclone, supercell, hookOutside, hail, cloud;
+		boolean tornadic, cyclone, supercell, hookOutside, hail;
 		int ef;
+		int variant;
 		double minX, maxX, minZ, maxZ;
 		double hookMinX, hookMaxX, hookMinZ, hookMaxZ;
 		double[] hookX, hookZ, hookW, hookDbz;
@@ -657,5 +564,11 @@ public class RadarReflectivity {
 			minZ = cz - pad;
 			maxZ = cz + pad;
 		}
+	}
+
+	public static class StormSnap {
+		public double px, pz, mx, mz;
+		public int stage;
+		public UUID id;
 	}
 }
