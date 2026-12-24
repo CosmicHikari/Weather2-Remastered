@@ -18,7 +18,7 @@ public class RadarForecast {
 	public static final double FORECAST_TICKS = 3600.0D;
 	public static float alphaMul = 1.0F;
 	public static boolean hasUpgrade(World world, BlockPos pos) {
-		if(world == null) return false;
+		if(world == null || BlockRegistry.radar_upgrade == null) return false;
 		BlockPos[] around = {pos.add(1, 0, 0), pos.add(-1, 0, 0), pos.add(0, 0, 1), pos.add(0, 0, -1), pos.add(0, -1, 0)};
 		for(int i = 0; i < around.length; i++) {
 			Block block = world.getBlockState(around[i]).getBlock();
@@ -31,29 +31,48 @@ public class RadarForecast {
 		return so != null && !so.isDead && so.stage >= Stage.TORNADO.getStage();
 	}
 
-	public static double speed(StormObject so) {
-		return Math.sqrt(so.motion.posX * so.motion.posX + so.motion.posZ * so.motion.posZ);
+	public static double speed(double mx, double mz) {
+		return Math.sqrt(mx * mx + mz * mz);
 	}
 
 	public static double widthAt(double dist) {
 		return 12.0D + dist * 0.25D;
 	}
 
-	public static double trackLength(StormObject so, double range) {
-		return Math.min(speed(so) * FORECAST_TICKS, range * 0.6D);
+	public static double trackLength(double speed, double range) {
+		return Math.min(speed * FORECAST_TICKS, range * 0.6D);
 	}
 
-	public static void drawCone(double x, double y, double z, StormObject so, double offX, double offZ, double range, double plate) {
-		double speed = speed(so);
+	public static String heading(double mx, double mz) {
+		if(speed(mx, mz) < 0.002D) return "Stationary";
+		double deg = Math.toDegrees(Math.atan2(mx, -mz));
+		if(deg < 0.0D) deg += 360.0D;
+		String[] names = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+		return "Heading " + names[(int) Math.round(deg / 45.0D) % 8];
+	}
+
+	public static String etaText(double mx, double mz, double offX, double offZ) {
+		double speed = speed(mx, mz);
+		if(speed < 0.002D) return null;
+		double dirX = mx / speed;
+		double dirZ = mz / speed;
+		double along = -offX * dirX + -offZ * dirZ;
+		double cross = Math.abs(-offX * dirZ + offZ * dirX);
+		if(along <= 0.0D || cross > widthAt(along)) return null;
+		int seconds = (int) (along / speed / 20.0D);
+		return seconds > 3600 ? null : String.format("Radar hit in %d:%02d", seconds / 60, seconds % 60);
+	}
+
+	public static void drawCone(double x, double y, double z, double mx, double mz, double offX, double offZ, double range, double plate) {
+		double speed = speed(mx, mz);
 		if(speed < 0.002D) return;
-		double dirX = so.motion.posX / speed;
-		double dirZ = so.motion.posZ / speed;
+		double dirX = mx / speed;
+		double dirZ = mz / speed;
 		double perpX = -dirZ;
 		double perpZ = dirX;
-		double length = trackLength(so, range);
+		double length = trackLength(speed, range);
 		double scale = plate / range;
 		double half = plate / 2.0D;
-		int segments = 16;
 		GlStateManager.pushMatrix();
 		GlStateManager.translate((float) x + 0.5F, (float) y + 1.115F, (float) z + 0.5F);
 		GlStateManager.disableLighting();
@@ -65,16 +84,16 @@ public class RadarForecast {
 		Tessellator tess = Tessellator.getInstance();
 		BufferBuilder buf = tess.getBuffer();
 		buf.begin(7, DefaultVertexFormats.POSITION_COLOR);
-		for(int i = 0; i < segments; i++) {
-			double d0 = length * i / segments;
-			double d1 = length * (i + 1) / segments;
+		for(int i = 0; i < 16; i++) {
+			double d0 = length * i / 16.0D;
+			double d1 = length * (i + 1) / 16.0D;
 			double w0 = widthAt(d0);
 			double w1 = widthAt(d1);
-			float alpha = 0.32F - 0.12F * i / segments;
-			vert(buf, offX + dirX * d0 + perpX * w0, offZ + dirZ * d0 + perpZ * w0, scale, half, 1.0F, 1.0F, 1.0F, alpha);
-			vert(buf, offX + dirX * d0 - perpX * w0, offZ + dirZ * d0 - perpZ * w0, scale, half, 1.0F, 1.0F, 1.0F, alpha);
-			vert(buf, offX + dirX * d1 - perpX * w1, offZ + dirZ * d1 - perpZ * w1, scale, half, 1.0F, 1.0F, 1.0F, alpha);
-			vert(buf, offX + dirX * d1 + perpX * w1, offZ + dirZ * d1 + perpZ * w1, scale, half, 1.0F, 1.0F, 1.0F, alpha);
+			float a = 0.32F - 0.12F * i / 16.0F;
+			vert(buf, offX + dirX * d0 + perpX * w0, offZ + dirZ * d0 + perpZ * w0, scale, half, 1.0F, 1.0F, 1.0F, a);
+			vert(buf, offX + dirX * d0 - perpX * w0, offZ + dirZ * d0 - perpZ * w0, scale, half, 1.0F, 1.0F, 1.0F, a);
+			vert(buf, offX + dirX * d1 - perpX * w1, offZ + dirZ * d1 - perpZ * w1, scale, half, 1.0F, 1.0F, 1.0F, a);
+			vert(buf, offX + dirX * d1 + perpX * w1, offZ + dirZ * d1 + perpZ * w1, scale, half, 1.0F, 1.0F, 1.0F, a);
 		}
 
 		double mark = 2.5D;
@@ -84,13 +103,13 @@ public class RadarForecast {
 		vert(buf, offX + dirX * length + perpX * mark, offZ + dirZ * length + perpZ * mark, scale, half, 0.9F, 0.1F, 0.1F, 0.9F);
 		for(int i = 1; i <= 3; i++) {
 			double dist = Math.min(length, speed * 1200.0D * i);
-			double mx = offX + dirX * dist;
-			double mz = offZ + dirZ * dist;
+			double tx = offX + dirX * dist;
+			double tz = offZ + dirZ * dist;
 			double mHalf = 7.0D;
-			vert(buf, mx - mHalf, mz - mHalf, scale, half, 1.0F, 1.0F, 1.0F, 0.95F);
-			vert(buf, mx - mHalf, mz + mHalf, scale, half, 1.0F, 1.0F, 1.0F, 0.95F);
-			vert(buf, mx + mHalf, mz + mHalf, scale, half, 1.0F, 1.0F, 1.0F, 0.95F);
-			vert(buf, mx + mHalf, mz - mHalf, scale, half, 1.0F, 1.0F, 1.0F, 0.95F);
+			vert(buf, tx - mHalf, tz - mHalf, scale, half, 1.0F, 1.0F, 1.0F, 0.95F);
+			vert(buf, tx - mHalf, tz + mHalf, scale, half, 1.0F, 1.0F, 1.0F, 0.95F);
+			vert(buf, tx + mHalf, tz + mHalf, scale, half, 1.0F, 1.0F, 1.0F, 0.95F);
+			vert(buf, tx + mHalf, tz - mHalf, scale, half, 1.0F, 1.0F, 1.0F, 0.95F);
 		}
 		tess.draw();
 		GlStateManager.enableCull();
@@ -107,30 +126,5 @@ public class RadarForecast {
 		double px = Math.max(-half, Math.min(half, wx * scale));
 		double pz = Math.max(-half, Math.min(half, wz * scale));
 		buf.pos(px, 0.0D, pz).color(r, g, b, a).endVertex();
-	}
-
-	public static String heading(StormObject so) {
-		double mx = so.motion.posX;
-		double mz = so.motion.posZ;
-		if (Math.sqrt(mx * mx + mz * mz) < 0.002D)
-			return "Stationary";
-		double deg = Math.toDegrees(Math.atan2(mx, -mz));
-		if (deg < 0.0D) deg += 360.0D;
-		String[] names = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
-		return "Heading " + names[(int) Math.round(deg / 45.0D) % 8];
-	}
-
-	public static String etaText(StormObject so, double offX, double offZ) {
-		double speed = speed(so);
-		if(speed < 0.002D) return null;
-		double dirX = so.motion.posX / speed;
-		double dirZ = so.motion.posZ / speed;
-		double toRadarX = -offX;
-		double toRadarZ = -offZ;
-		double along = toRadarX * dirX + toRadarZ * dirZ;
-		double cross = Math.abs(toRadarX * dirZ - toRadarZ * dirX);
-		if(along <= 0.0D || cross > widthAt(along)) return null;
-		int seconds = (int) (along / speed / 20.0D);
-		return seconds > 3600 ? null : String.format("Radar hit in %d:%02d", seconds / 60, seconds % 60);
 	}
 }
