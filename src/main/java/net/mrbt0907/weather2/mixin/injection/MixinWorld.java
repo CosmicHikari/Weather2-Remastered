@@ -21,10 +21,10 @@ public abstract class MixinWorld
 	private void isRainingAt(BlockPos position, CallbackInfoReturnable<Boolean> callback)
 	{
 		World world = (World)(Object) this;
-		if (ConfigMisc.overcast_mode ? !callback.getReturnValueZ() : true)
+		if (!callback.getReturnValueZ())
 		{
 			WeatherManager manager = WeatherAPI.getManager(world);
-			callback.setReturnValue(manager != null && manager.hasDownfall(position));
+			callback.setReturnValue(callback.getReturnValueZ() || (manager != null && manager.hasDownfall(position)));
 		}
 	}
 	
