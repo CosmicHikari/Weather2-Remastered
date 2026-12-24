@@ -18,15 +18,24 @@ import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import net.mrbt0907.weather2.api.weather.WeatherEnum.Stage;
 import net.mrbt0907.weather2.block.tile.TileRadar;
+import net.mrbt0907.weather2.config.ConfigMisc;
 import net.mrbt0907.weather2.util.Maths.Vec3;
 import net.mrbt0907.weather2.weather.storm.StormObject;
 
 // It's almost a copy and paste of RadarReflectivity it probably has some bugs check it out
 @SideOnly(Side.CLIENT)
 public class RadarVelocity {
-	public static final int GRID = 96;
+	public static final int GRID = ConfigMisc.radar_grid_resolution;
 	private static final Map<Long, RadarVelocity> CACHE = new HashMap<Long, RadarVelocity>();
 	private static World lastWorld = null;
+	// m/s symmetric negative value indicate the direction toward the radar positive
+	// value indicate the opposite direction
+	private static final double[] VEL = {1.5D, 4.0D, 7.0D, 11.0D, 15.0D, 20.0D, 26.0D, 33.0D};
+	private static final int[] IN = {0x9FE89F, 0x5FD85F, 0x20C020, 0x00A000, 0x008000, 0x00D8D8, 0x0090FF, 0xE0FFFF};
+	private static final int[] OUT = {0xE89F9F, 0xD85F5F, 0xC02020, 0xA00000, 0x800000, 0xD84000, 0xFF9000, 0xFFFF00};
+	private static final double[] EF_MPH = {65.0D, 92.0D, 119.0D, 146.0D, 173.0D, 200.0D};
+	private static final double[] SS_MPH = {74.0D, 96.0D, 111.0D, 130.0D, 155.0D};
+	private static final double MPH_TO_MS = 0.44704D;
 	private final float[] colors = new float[GRID * GRID * 4];
 	private final List<Marker> marks = new ArrayList<Marker>();
 	private float[] mesh = new float[0];
@@ -34,15 +43,10 @@ public class RadarVelocity {
 	private long lastScan = -1L;
 	private double lastUpdate = -100000.0D;
 	private double lastUse = 0.0D;
-	// m/s symmetric negative value indicate the direction toward the radar positive
-	// value indicate the opposite direction
-	private static final double[] VEL = { 1.5D, 4.0D, 7.0D, 11.0D, 15.0D, 20.0D, 26.0D, 33.0D };
-	private static final int[] IN = { 0x9FE89F, 0x5FD85F, 0x20C020, 0x00A000, 0x008000, 0x00D8D8, 0x0090FF, 0xE0FFFF };
-	private static final int[] OUT = { 0xE89F9F, 0xD85F5F, 0xC02020, 0xA00000, 0x800000, 0xD84000, 0xFF9000, 0xFFFF00 };
-
 	public static class Marker {
 		public double wx, wz, shear;
 		public boolean tornadic;
+		public int variant;
 	}
 
 	public static List<Marker> markers(BlockPos pos) {
@@ -120,7 +124,8 @@ public class RadarVelocity {
 					colors[index + 3] = 0.0F;
 					continue;
 				}
-				double ux = rx / rd, uz = rz / rd;
+				double ux = rx / rd;
+				double uz = rz / rd;
 				double best = 0.0D;
 				double vx = 0.0D, vz = 0.0D;
 				boolean has = false;
@@ -201,20 +206,26 @@ public class RadarVelocity {
 			mark.wz = so.pos.posZ;
 			mark.shear = shear;
 			mark.tornadic = so.stage >= Stage.TORNADO.getStage() && shear >= 40.0D;
+			mark.variant = RadarReflectivity.tornadoVariant(so);
 			marks.add(mark);
 		}
 	}
 
 	private static double peakWind(StormObject so) {
-		int ef = Math.max(0, Math.min(5, so.stage - Stage.TORNADO.getStage()));
-		if(so.stage >= Stage.TORNADO.getStage()) return so.isCyclone() ? 20.0D + ef * 8.0D : 25.0D + ef * 13.0D;
-		if(so.stage >= Stage.SEVERE.getStage()) return 14.0D;
-		if(so.stage >= Stage.THUNDER.getStage()) return 8.0D;
-		return 4.0D;
+		if(so.stage >= Stage.TORNADO.getStage()) {
+			int idx = Math.max(0, Math.min(5, so.stage - Stage.TORNADO.getStage()));
+			double mph = so.isCyclone() ? SS_MPH[Math.min(idx, 4)] : EF_MPH[idx];
+			return mph * MPH_TO_MS;
+		}
+		if(so.stage >= Stage.SEVERE.getStage()) return 40.0D * MPH_TO_MS;
+		if(so.stage >= Stage.THUNDER.getStage()) return 25.0D * MPH_TO_MS;
+		return 12.0D * MPH_TO_MS;
 	}
 
 	private static double coreRadius(StormObject so) {
-		if(so.stage >= Stage.TORNADO.getStage()) return Math.max(8.0D, so.funnelSize * 0.5D);
+		if(so.stage >= Stage.TORNADO.getStage()) {
+			return Math.max(8.0D, so.funnelSize * 0.5D);
+		}
 		return Math.max(20.0D, so.size * 0.25D);
 	}
 
@@ -249,8 +260,10 @@ public class RadarVelocity {
 	}
 
 	private static double noise(double x, double z) {
-		int ix = (int) Math.floor(x), iz = (int) Math.floor(z);
-		double fx = x - ix, fz = z - iz;
+		int ix = (int) Math.floor(x);
+		int iz = (int) Math.floor(z);
+		double fx = x - ix;
+		double fz = z - iz;
 		double sx = fx * fx * (3.0D - 2.0D * fx);
 		double sz = fz * fz * (3.0D - 2.0D * fz);
 		return (hash(ix, iz) * (1.0D - sx) + hash(ix + 1, iz) * sx) * (1.0D - sz) + (hash(ix, iz + 1) * (1.0D - sx) + hash(ix + 1, iz + 1) * sx) * sz;
@@ -267,7 +280,6 @@ public class RadarVelocity {
 				cells++;
 			}
 		}
-
 		int floats = cells * 4 * 7;
 		if(mesh.length < floats) {
 			mesh = new float[floats];
@@ -279,9 +291,13 @@ public class RadarVelocity {
 				int c = (i * GRID + j) * 4;
 				float a = colors[c + 3];
 				if(a <= 0.0F) continue;
-				float r = colors[c], g = colors[c + 1], b = colors[c + 2];
-				float x0 = -0.5F + i * step, z0 = -0.5F + j * step;
-				float x1 = x0 + step, z1 = z0 + step;
+				float r = colors[c];
+				float g = colors[c + 1];
+				float b = colors[c + 2];
+				float x0 = -0.5F + i * step;
+				float z0 = -0.5F + j * step;
+				float x1 = x0 + step;
+				float z1 = z0 + step;
 				p = vert(p, x0, z0, r, g, b, a);
 				p = vert(p, x0, z1, r, g, b, a);
 				p = vert(p, x1, z1, r, g, b, a);
@@ -304,7 +320,6 @@ public class RadarVelocity {
 
 	private void draw(double x, double y, double z, float plate) {
 		if(meshVerts == 0) return;
-
 		GlStateManager.pushMatrix();
 		GlStateManager.translate((float) x + 0.5F, (float) y + 1.105F, (float) z + 0.5F);
 		GlStateManager.scale(plate, 1.0F, plate);
