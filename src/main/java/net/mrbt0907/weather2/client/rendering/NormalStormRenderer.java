@@ -371,7 +371,7 @@ public class NormalStormRenderer extends AbstractWeatherRenderer
 			if (!ent.isAlive() || ent.getPosY() > layerHeight + 200)
 			{
 				ent.setExpired();
-				listParticlesFunnel.remove(ent);
+				listParticlesFunnel.remove(i--);
 			}
 			else
 			{
@@ -469,7 +469,7 @@ public class NormalStormRenderer extends AbstractWeatherRenderer
 			if (!ent.isAlive())
 			{
 				ent.setExpired();
-				listParticlesMeso.remove(ent);
+				listParticlesMeso.remove(i--);
 			}
 			else
 			{
@@ -519,13 +519,13 @@ public class NormalStormRenderer extends AbstractWeatherRenderer
 				}
 			}
 		}
-		for (int i = 0; i < listParticlesMesoAlt.size(); i++)
+		for (int i = 0; i < listParticlesMeso.size(); i++)
 		{
-			EntityRotFX ent = listParticlesMesoAlt.get(i);
+			EntityRotFX ent = listParticlesMeso.get(i);
 			if (!ent.isAlive())
 			{
 				ent.setExpired();
-				listParticlesMesoAlt.remove(ent);
+				listParticlesMeso.remove(i--);
 			}
 			else
 			{
@@ -537,11 +537,37 @@ public class NormalStormRenderer extends AbstractWeatherRenderer
 				double vecX = ent.getPosX() - storm.pos.posX;
 				double vecZ = ent.getPosZ() - storm.pos.posZ;
 				float angle = (float)(Maths.fastATan2(vecZ, vecX) * 180.0D / Math.PI);
-				double var16 = storm.pos.posX - ent.getPosX();
-				double var18 = storm.pos.posZ - ent.getPosZ();
-				ent.rotationYaw = (float)(Maths.fastATan2(var18, var16) * 180.0D / Math.PI) - 90.0F;
-				ent.rotationPitch = 90F; //rotate with meso clouds
-				ent.setParticleTexture(net.mrbt0907.weather2.registry.ParticleRegistry.cloud256_meso);
+				double curDist = 1000.0D;
+				//fix speed causing inner part of formation to have a gap
+				angle += speed * 2D;
+				
+				angle -= (ent.getEntityId() % 10) * 3D;
+				
+				//random addition
+				angle += rand.nextInt(10) - rand.nextInt(10);
+					if (ent.posY > layerHeight + 10.0D)
+						ent.setPosition(ent.posX, layerHeight + 10.0D, ent.posZ);
+					if (storm.stage >= Stage.TORNADO.getStage())
+					{
+						if (storm.stormType == StormType.WATER.ordinal())
+						{
+							ent.setPosition(ent.posX, layerHeight+40.0D, ent.posZ);
+							angle += 30 + ((ent.getEntityId() % 5) * 4);
+							if (curDist > 150 + ((storm.stage-Stage.TORNADO.getStage()+1) * 30)) 
+								angle += 10;
+						}
+						else
+							angle += 30 + ((ent.getEntityId() % 5) * 4);
+						
+					}
+					else if (curDist > 150) //make a wider spinning lower area of cloud, for high wind
+							angle += 10 + ((ent.getEntityId() % 5) * 4);
+					
+					double var16 = storm.pos.posX - ent.getPosX();
+					double var18 = storm.pos.posZ - ent.getPosZ();
+					ent.rotationYaw = (float)(Maths.fastATan2(var18, var16) * 180.0D / Math.PI) - 90.0F;
+					ent.rotationPitch = -30F - (ent.getEntityId() % 10); //meso clouds
+					ent.setScale((storm.stormType == StormType.WATER.ordinal() ? 1500.0F : 900.0F) * sizeCloudMult);
 				if (curSpeed < speed * 20D)
 				{
 					ent.setMotionX(ent.getMotionX() + -Maths.fastSin(Math.toRadians(angle)) * speed);
@@ -555,7 +581,7 @@ public class NormalStormRenderer extends AbstractWeatherRenderer
 			if (!ent.isAlive() || storm.stormType == StormType.WATER.ordinal() && ent.getDistance(storm.pos.posX, ent.posY, storm.pos.posZ) < storm.funnelSize)
 			{
 				ent.setExpired();
-				listParticlesCloud.remove(ent);
+				listParticlesCloud.remove(i--);
 			}
 			else
 			{
@@ -648,25 +674,29 @@ public class NormalStormRenderer extends AbstractWeatherRenderer
 		{
 			EntityRotFX ent = listParticlesRain.get(i);
 			if (!ent.isAlive())
-				listParticlesRain.remove(ent);
-			
-			if (ent.motionY > -heightMult)
-				ent.motionY = ent.motionY - (0.1D);
-			
-			double speed = Math.sqrt(ent.getMotionX() * ent.getMotionX() + ent.getMotionY() * ent.getMotionY() + ent.getMotionZ() * ent.getMotionZ());
-			double spin = storm.spin + 0.04F;
-			double vecX = ent.getPosX() - storm.pos.posX;
-			double vecZ = ent.getPosZ() - storm.pos.posZ;
-			float angle = (float)(Maths.fastATan2(vecZ, vecX) * 180.0D / Math.PI);
-			ent.rotationPitch = 0.0F;
-			ent.rotationYaw = angle + 90;
-			
-			if (ent.getAlphaF() < 0.01F)
-				ent.setAlphaF(ent.getAlphaF() + 0.01F);
-			if (speed < spin * 15.0D * rotationMult)
 			{
-				ent.setMotionX(ent.getMotionX() + -Maths.fastSin(Math.toRadians(angle)) * spin);
-				ent.setMotionZ(ent.getMotionZ() + Maths.fastCos(Math.toRadians(angle)) * spin);
+				listParticlesRain.remove(i--);
+			}
+			else
+			{
+				if (ent.motionY > -heightMult)
+					ent.motionY = ent.motionY - (0.1D);
+				
+				double speed = Math.sqrt(ent.getMotionX() * ent.getMotionX() + ent.getMotionY() * ent.getMotionY() + ent.getMotionZ() * ent.getMotionZ());
+				double spin = storm.spin + 0.04F;
+				double vecX = ent.getPosX() - storm.pos.posX;
+				double vecZ = ent.getPosZ() - storm.pos.posZ;
+				float angle = (float)(Maths.fastATan2(vecZ, vecX) * 180.0D / Math.PI);
+				ent.rotationPitch = 0.0F;
+				ent.rotationYaw = angle + 90;
+				
+				if (ent.getAlphaF() < 0.01F)
+					ent.setAlphaF(ent.getAlphaF() + 0.01F);
+				if (speed < spin * 15.0D * rotationMult)
+				{
+					ent.setMotionX(ent.getMotionX() + -Maths.fastSin(Math.toRadians(angle)) * spin);
+					ent.setMotionZ(ent.getMotionZ() + Maths.fastCos(Math.toRadians(angle)) * spin);
+				}
 			}
 		}
 		
@@ -675,7 +705,7 @@ public class NormalStormRenderer extends AbstractWeatherRenderer
 			EntityRotFX ent = listParticlesGround.get(i);
 			
 			if (!ent.isAlive())
-				listParticlesGround.remove(ent);
+				listParticlesGround.remove(i--);
 			else
 				storm.spinEntity(ent);
 		}
@@ -705,6 +735,7 @@ public class NormalStormRenderer extends AbstractWeatherRenderer
 		//for (EntityRotFX particle : listParticlesRain) particle.setExpired();
 			listParticlesRain.clear();
 			listParticlesMeso.clear();
+			listParticlesMesoAlt.clear();
 	}
 	
 	private boolean shouldSpawn(int type)
