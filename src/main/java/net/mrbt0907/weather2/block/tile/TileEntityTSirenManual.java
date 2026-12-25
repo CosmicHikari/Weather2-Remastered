@@ -51,8 +51,9 @@ public class TileEntityTSirenManual extends TileEntity implements ITickable
     @SideOnly(Side.CLIENT)
     public void tickClient()
     {
-    	if (sound == null || sound.isDonePlaying() || !Minecraft.getMinecraft().getSoundHandler().isSoundPlaying(sound))
-        	sound = SoundHandler.playMovingSound(getPos(), SoundRegistry.siren, SoundCategory.RECORDS, 2, ConfigVolume.sirens, 1.0F, 356.0D);
+        if (sound == null || sound.isDonePlaying() || !SoundHandler.contains(SoundRegistry.siren, 2))
+            sound = SoundHandler.playMovingSound(getPos(), SoundRegistry.siren, SoundCategory.RECORDS, 2, ConfigVolume.sirens, 1.0F, 356.0D);
+            if(sound != null) sound.setRepeat(true);
     }
     
     private void tickAlert()
@@ -65,6 +66,17 @@ public class TileEntityTSirenManual extends TileEntity implements ITickable
                 	((EntityLiving)entity).tasks.taskEntries.forEach(task -> {
                 		if (task.action instanceof EntityAITakeCover) ((EntityAITakeCover)task.action).isAlert = true;
                 	});
+        }
+    }
+    
+    @Override
+    public void invalidate()
+    {
+        super.invalidate();
+        if (world != null && world.isRemote && sound != null)
+        {
+            sound.setDone();
+            sound = null;
         }
     }
     

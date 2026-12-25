@@ -1,5 +1,7 @@
 package net.mrbt0907.weather2.mixin.injection;
 
+import java.lang.reflect.Field;
+
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
@@ -24,6 +26,8 @@ import net.mrbt0907.weather2.weather.storm.StormObject;
 public abstract class MixinEntityRenderer
 {
 	private static final Minecraft MC = Minecraft.getMinecraft();
+	private static Field optifineClipDistance;
+	private static boolean checkedOptifine;
 	/** Overriding this pushes the skybox further back when Extended Render Distance is enabled */
 	@Shadow
     private float farPlaneDistance;
@@ -33,10 +37,29 @@ public abstract class MixinEntityRenderer
 	@Inject(method = "setupCameraTransform(FI)V", at = @At("RETURN"), cancellable=true)
 	private void setupCameraTransform(float partialTicks, int pass, CallbackInfo callback)
 	{
-		NewSceneEnhancer scene = NewSceneEnhancer.instance();
-		/**farPlaneDistance = Where fog begins / technically out of render distance. clipDistance = Hard cutoff for anything rendering**/
-		farPlaneDistance = scene.renderDistance * 1.25F;
-		clipDistance = scene.renderDistance * 1.5F;
+		if (ConfigClient.enable_extended_render_distance)
+		{
+			NewSceneEnhancer scene = NewSceneEnhancer.instance();
+			/**farPlaneDistance = Where fog begins / technically out of render distance. clipDistance = Hard cutoff for anything rendering**/
+			farPlaneDistance = scene.renderDistance * 1.25F;
+			setOptifineClipDistance(scene.renderDistance * 1.5F);
+		}
+	}
+
+	// In Mixin 0.7, there is no @Dynamic field to make this easy so it's done using reflection
+	private void setOptifineClipDistance(float value) {
+		if(!checkedOptifine) {
+			checkedOptifine = true;
+			try {
+				optifineClipDistance = EntityRenderer.class.getDeclaredField("clipDistance");
+				optifineClipDistance.setAccessible(true);
+			} catch(NoSuchFieldException ignored) {}
+		}
+		if(optifineClipDistance != null) {
+			try {
+				optifineClipDistance.setFloat(this, value);
+			} catch(IllegalAccessException ignored) {}
+		}
 	}
 	
 	/** Injecting into orientCamera gives us the perfect spot to shake the perspective */

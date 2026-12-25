@@ -105,9 +105,9 @@ public abstract class GuiScrollPanel
 	{
 		if (button.enabled && getScrollHeight() - ySize > 0)
 			if (button.id == scrollUpID)
-				adjustScrollPos(-slotHeight / getSize() * 0.75F);
+				adjustScrollPos(-slotHeight);
 			else if (button.id == scrollDownID)
-				adjustScrollPos(slotHeight / getSize() * 0.75F);
+				adjustScrollPos(slotHeight);
 	}
 
 	/**Prepares each slot position and renders each slot and renders the scroll bar

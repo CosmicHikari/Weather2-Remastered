@@ -73,9 +73,7 @@ public class WindManager
 				{
 					nextWindRefresh = manager.getWorld().getTotalWorldTime() + Maths.random(ConfigWind.windRefreshMin, ConfigWind.windRefreshMax);
 					windSpeedTarget = (float) Maths.random(ConfigWind.windSpeedMin, ConfigWind.windSpeedMax);
-					windAngleTarget += (float) Maths.random(-ConfigWind.windAngleChangeMax, ConfigWind.windAngleChangeMax);
-
-					windAngleTarget = windAngle % 360.0F;
+					windAngleTarget = (((windAngleTarget + (float) Maths.random(-ConfigWind.windAngleChangeMax, ConfigWind.windAngleChangeMax)) % 360.0F) + 360.0F) % 360.0F;
 				}
 
 				tickWindChange();
@@ -146,7 +144,7 @@ public class WindManager
 			else
 				windAngle = windAngleTarget;
 			
-			windAngle = windAngle % 360.0F;
+			windAngle = ((windAngle % 360.0F) + 360.0F) % 360.0F;
 		}
 		
 		//Wind Speed
@@ -180,7 +178,7 @@ public class WindManager
 			else
 				windAngle = windAngleTarget;
 			
-			windAngle = windAngle % 360.0F;
+			windAngle = ((windAngle % 360.0F) + 360.0F) % 360.0F;
 		}
 		
 		//Wind Speed

@@ -17,10 +17,12 @@ import net.mrbt0907.weather2.config.ConfigMisc;
 import net.mrbt0907.weather2.config.ConfigSand;
 import net.mrbt0907.weather2.config.ConfigVolume;
 import net.mrbt0907.weather2.entity.AI.EntityAITakeCover;
+import net.mrbt0907.weather2.event.ServerTickHandler;
 import net.mrbt0907.weather2.registry.BlockRegistry;
 import net.mrbt0907.weather2.registry.SoundRegistry;
 import net.mrbt0907.weather2.util.Maths.Vec3;
 import net.mrbt0907.weather2.weather.storm.WeatherObject;
+import net.mrbt0907.weather2.weather.WeatherManager;
 import net.mrbt0907.weather2.weather.storm.SandstormObject;
 
 import java.util.ArrayList;
@@ -55,45 +57,83 @@ public class TileSiren extends TileEntity implements ITickable
     @SideOnly(Side.CLIENT)
     public void tickClient()
     {
-    	if (sound == null || sound.isDonePlaying())
+        Vec3 pos = new Vec3(getPos().getX(), getPos().getY(), getPos().getZ());
+        WeatherObject so = ClientTickHandler.weatherManager.getWorstWeather(pos, ConfigMisc.siren_scan_range, Stage.TORNADO.getStage(), Integer.MAX_VALUE);
+
+        if (so != null)
         {
-            Vec3 pos = new Vec3(getPos().getX(), getPos().getY(), getPos().getZ());
-    		WeatherObject so = ClientTickHandler.weatherManager.getWorstWeather(pos, ConfigMisc.siren_scan_range, Stage.TORNADO.getStage(), Integer.MAX_VALUE);
-
-            if (so != null)
-            	sound = SoundHandler.playMovingSound(getPos(), SoundRegistry.siren, SoundCategory.RECORDS, 2, ConfigVolume.sirens, 1.0F, 356.0D);
-            else
+            if (sound == null || sound.isDonePlaying() || !SoundHandler.contains(SoundRegistry.siren, 2))
             {
-                if (!ConfigSand.disable_darude_sandstorm_plz) {
-                    SandstormObject sandstorm = ClientTickHandler.weatherManager.getClosestSandstormByIntensity(pos);
-
-                    if (sandstorm != null) {
-                        List<CoroUtil.util.Vec3> points = sandstorm.getSandstormAsShape();
-
-                        float distMax = 75F;
-
-                        //double scale = sandstorm.getSandstormScale();
-                        boolean inStorm = CoroUtilPhysics.isInConvexShape(pos.toVec3Coro(), points);
-                        double dist = Math.min(distMax, CoroUtilPhysics.getDistanceToShape(pos.toVec3Coro(), points));
-
-                        if (inStorm || dist < distMax)
-                        	sound = SoundHandler.playMovingSound(getPos(), SoundRegistry.sirenDarude, SoundCategory.RECORDS, 2, ConfigVolume.sirens, 1.0F, 356.0D);
-                    }
-                }
+                sound = SoundHandler.playMovingSound(getPos(), SoundRegistry.siren, SoundCategory.RECORDS, 2, ConfigVolume.sirens, 1.0F, 356.0D);
             }
         }
+        else if (!ConfigSand.disable_darude_sandstorm_plz)
+        {
+            SandstormObject sandstorm = ClientTickHandler.weatherManager.getClosestSandstormByIntensity(pos);
+            boolean activeSandstorm = false;
+
+            if (sandstorm != null)
+            {
+                List<CoroUtil.util.Vec3> points = sandstorm.getSandstormAsShape();
+                float distMax = 75F;
+                boolean inStorm = CoroUtilPhysics.isInConvexShape(pos.toVec3Coro(), points);
+                double dist = Math.min(distMax, CoroUtilPhysics.getDistanceToShape(pos.toVec3Coro(), points));
+                activeSandstorm = (inStorm || dist < distMax);
+            }
+
+            if (activeSandstorm)
+            {
+                if (sound == null || sound.isDonePlaying() || !SoundHandler.contains(SoundRegistry.sirenDarude, 2))
+                {
+                    sound = SoundHandler.playMovingSound(getPos(), SoundRegistry.sirenDarude, SoundCategory.RECORDS, 2, ConfigVolume.sirens, 1.0F, 356.0D);
+                }
+            }
+            else if (sound != null)
+            {
+                sound.setDone();
+                sound = null;
+            }
+        }
+        else if (sound != null)
+        {
+            sound.setDone();
+            sound = null;
+        }
     }
+
+    @Override
+    public void invalidate()
+    {
+        super.invalidate();
+        if (world != null && world.isRemote && sound != null)
+        {
+            sound.setDone();
+            sound = null;
+        }
+    }
+
     
     private void tickAlert()
     {
     	if (!world.isRemote && world.getTotalWorldTime() % 5L == 0L)
         {
+            if(!shouldAlert()) return;
+            double rangeSq = 64.0D * 64.0D;
             List<Entity> entities = new ArrayList<Entity>(world.loadedEntityList);
             for (Entity entity : entities)
-            	if (entity instanceof EntityLiving && entity.getDistanceSq(pos) < 120.0D)
+            	if (entity instanceof EntityLiving && entity.getDistanceSq(pos) < rangeSq)
                 	((EntityLiving)entity).tasks.taskEntries.forEach(task -> {
                 		if (task.action instanceof EntityAITakeCover) ((EntityAITakeCover)task.action).isAlert = true;
                 	});
         }
+    }
+
+    public boolean shouldAlert() {
+        WeatherManager manager = ServerTickHandler.getWeatherSystemForDim(world.provider.getDimension());
+        if(manager == null) {
+            return false;
+        }
+        Vec3 pos = new Vec3(getPos().getX(), getPos().getY(), getPos().getZ());
+        return manager.getWorstWeather(pos, ConfigMisc.siren_scan_range, Stage.TORNADO.getStage(), Integer.MAX_VALUE) != null;
     }
 }

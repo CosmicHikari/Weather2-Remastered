@@ -33,7 +33,8 @@ public class TileWeatherDeflector extends TileEntity implements ITickable
 	public void onLoad()
 	{
 		super.onLoad();
-		maintainBlockDamageDeflect();
+		if (!world.isRemote)
+			maintainBlockDamageDeflect();
 	}
 
 	@Override
@@ -54,7 +55,7 @@ public class TileWeatherDeflector extends TileEntity implements ITickable
 					{
 						wo = storms.get(i);
 						wo.front.removeWeatherObject(wo.getUUID());
-						PacketWeatherObject.remove(wm.getDimension(), wo);;
+						PacketWeatherObject.remove(wm.getDimension(), wo);
 					}
 					storms.clear();
 				}
@@ -67,6 +68,7 @@ public class TileWeatherDeflector extends TileEntity implements ITickable
 	
     public void maintainBlockDamageDeflect()
     {
+		if (world == null || world.isRemote) return;
 		WeatherManagerServer wm = ServerTickHandler.dimensionSystems.get(world.provider.getDimension());
 		
 		if (wm != null)
@@ -74,13 +76,14 @@ public class TileWeatherDeflector extends TileEntity implements ITickable
 			long pos = getPos().toLong();
 			switch(mode)
 			{
-				case 1:
-					if (wm.getListWeatherBlockDamageDeflector().contains(pos))
-						wm.getListWeatherBlockDamageDeflector().remove(pos);
-					break;
-				default:
+				case MODE_NOBLOCKDAMAGE:
 					if (!wm.getListWeatherBlockDamageDeflector().contains(pos))
 						wm.getListWeatherBlockDamageDeflector().add(pos);
+					break;
+				case MODE_KILLSTORMS:
+				default:
+					wm.getListWeatherBlockDamageDeflector().remove(pos);
+					break;
 			}
 		}
 	}
@@ -88,12 +91,13 @@ public class TileWeatherDeflector extends TileEntity implements ITickable
 	public void rightClicked(World worldIn, BlockPos pos, IBlockState state, EntityPlayer playerIn, EnumHand hand, EnumFacing facing, float hitX, float hitY, float hitZ)
 	{
 		cycleMode();
+		maintainBlockDamageDeflect();
+		markDirty();
 
 		switch (mode)
 		{
 			case MODE_NOBLOCKDAMAGE:
 				playerIn.sendMessage(new TextComponentString("Deflection Mode: Protect Blocks"));
-				maintainBlockDamageDeflect();
 				break;
 			default:
 				playerIn.sendMessage(new TextComponentString("Deflection Mode: Destroy Storms"));
@@ -105,16 +109,18 @@ public class TileWeatherDeflector extends TileEntity implements ITickable
 		mode = (mode + 1) % 2;
 	}
 
-    public NBTTagCompound writeToNBT(NBTTagCompound var1)
-    {
-    	var1.setInteger("mode", mode);
-        return super.writeToNBT(var1);
-    }
+	@Override
+	public NBTTagCompound writeToNBT(NBTTagCompound var1)
+	{
+		var1.setInteger("mode", mode);
+		return super.writeToNBT(var1);
+	}
 
-    public void readFromNBT(NBTTagCompound var1)
-    {
+	@Override
+	public void readFromNBT(NBTTagCompound var1)
+	{
         super.readFromNBT(var1);
-		mode = var1.getInteger("mode");
+        mode = var1.getInteger("mode");
     }
 
 	@Override
@@ -126,7 +132,8 @@ public class TileWeatherDeflector extends TileEntity implements ITickable
 		{
 			//always try to remove, incase they removed the block before the tick code could run after switching mode
 			WeatherManagerServer wm = ServerTickHandler.dimensionSystems.get(world.provider.getDimension());
-			wm.getListWeatherBlockDamageDeflector().remove(getPos().toLong());
+			if (wm != null)
+				wm.getListWeatherBlockDamageDeflector().remove(getPos().toLong());
 		}
 	}
 }

@@ -3,6 +3,7 @@ package net.mrbt0907.weather2.client.sound;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.ISound;
 import net.minecraft.client.audio.ISoundEventListener;
+import net.minecraft.client.audio.ITickableSound;
 import net.minecraft.client.audio.SoundEventAccessor;
 import net.minecraft.client.audio.SoundManager;
 import net.minecraft.util.SoundCategory;
@@ -17,6 +18,7 @@ import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import net.mrbt0907.weather2.api.event.StopSoundEvent;
 import paulscode.sound.SoundSystemConfig;
+import java.util.Arrays;
 
 @SideOnly(Side.CLIENT)
 public class SoundHandler
@@ -27,7 +29,10 @@ public class SoundHandler
 	@SubscribeEvent
 	public static void onWorldUnload(WorldEvent.Unload event)
 	{
-		
+		if (soundsStreaming != null)
+		{
+			Arrays.fill(soundsStreaming, null);
+		}
 	}
 	
 	@SubscribeEvent
@@ -64,6 +69,18 @@ public class SoundHandler
 		}
 		
 	}
+
+	// UniversalTweaks has a similar feature, but it's hidden and no one is going to use it (Fixes https://github.com/CosmicHikari/Weather2-Remastered/issues/249)
+	@SubscribeEvent
+	public static void onSoundSetup(net.minecraftforge.client.event.sound.SoundSetupEvent event) {
+		if(SoundSystemConfig.getNumberStreamingChannels() < 16) {
+			SoundSystemConfig.setNumberStreamingChannels(16);
+		}
+		if(SoundSystemConfig.getNumberNormalChannels() < 64) {
+			SoundSystemConfig.setNumberNormalChannels(64);
+		}
+	}
+
 	
 	@SubscribeEvent(priority=EventPriority.LOWEST)
 	public static void onSoundPlay(PlaySoundEvent event)
@@ -90,35 +107,45 @@ public class SoundHandler
 			ISound cachedSound;
 			int cachedPriority;
 			int index = -1;
+			int lowestPriority = priority;
 			
 			for (int i = 0; i < soundsStreaming.length; i++)
 			{
 				cachedSound = soundsStreaming[i];
-				if (cachedSound == null)
+				if (cachedSound == null || isSoundDone(cachedSound))
 				{
-					//Weather2.info("Added streaming new sound[" + i + "]: " + sound.getSoundLocation());
 					soundsStreaming[i] = sound;
 					return;
 				}
 				
 				cachedPriority = getSoundPriority(cachedSound);
 				
-				if (priority > cachedPriority)
+				if (cachedPriority < lowestPriority)
+				{
+					lowestPriority = cachedPriority;
 					index = i;
+				}
 			}
 			
 			if (index > -1)
 			{
-				//Weather2.info("Replacing streaming sound[" + index + "]: " + sound.getSoundLocation());
+				ISound oldSound = soundsStreaming[index];
 				soundsStreaming[index] = sound;
+				if (oldSound != null)
+				{
+					MC.getSoundHandler().stopSound(oldSound);
+				}
 				return;
 			}
 			else
 			{
-				//Weather2.info("Canceling streaming sound: " + sound.getSoundLocation());
 				event.setResultSound(null);
 			}
 		}
+	}
+	
+	private static boolean isSoundDone(ISound sound) {
+		return sound instanceof ITickableSound && ((ITickableSound) sound).isDonePlaying();
 	}
 	
 	private static float getVolume(SoundCategory category)
@@ -131,16 +158,24 @@ public class SoundHandler
 		return sound instanceof MovingSoundEX ? ((MovingSoundEX)sound).priority : 0;
 	}
 	
-	public static ISound getSound(SoundEvent sound, int priority)
+		public static ISound getSound(SoundEvent sound, int priority)
 	{
 		if (soundsStreaming == null) return null;
 		ISound cachedSound;
 		for (int i = 0; i < soundsStreaming.length; i++)
 		{
 			cachedSound = soundsStreaming[i];
-			if (cachedSound != null && cachedSound.getSoundLocation().toString().equals(sound.getSoundName().toString()) && getSoundPriority(cachedSound) == priority)
+			if (cachedSound != null)
 			{
-				return cachedSound;
+				if (isSoundDone(cachedSound))
+				{
+					soundsStreaming[i] = null;
+					continue;
+				}
+				if (cachedSound.getSoundLocation().toString().equals(sound.getSoundName().toString()) && getSoundPriority(cachedSound) == priority)
+				{
+					return cachedSound;
+				}
 			}
 		}
 		return null;
@@ -159,7 +194,12 @@ public class SoundHandler
 		for (int i = 0; i < soundsStreaming.length; i++)
 		{
 			cachedSound = soundsStreaming[i];
-			if (cachedSound == null || getSoundPriority(cachedSound) < priority)
+			if (cachedSound == null || isSoundDone(cachedSound))
+			{
+				soundsStreaming[i] = null;
+				return true;
+			}
+			if (getSoundPriority(cachedSound) < priority)
 				return true;
 		}
 		return false;
@@ -187,9 +227,11 @@ public class SoundHandler
 	
 	private static MovingSoundEX playSound(Object obj, SoundEvent sound, SoundCategory category, int priority, float volume, float pitch, double range)
 	{
-		if (!canPlaySound(sound, priority)) return null;
+		if(!canPlaySound(sound, priority)) {
+			return null;
+		}
 		MovingSoundEX streamingSound = new MovingSoundEX(obj, sound, category, priority, volume, pitch, range);
 		MC.getSoundHandler().playSound(streamingSound);
-		return streamingSound;
+		return contains(sound, priority) ? streamingSound : null;
 	}
 }

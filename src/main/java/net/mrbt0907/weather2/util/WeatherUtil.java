@@ -64,15 +64,16 @@ public class WeatherUtil {
 		float[] time_table = {0.18F, 0.16F, 0.14F, 0.12F, 0.09F, 0.07F, 0.05F, 0.02F, 0.0F, 0.01F, 0.015F, 0.2F, 0.3F, 0.5F, 0.75F, 0.9F, 0.12F, 0.14F, 0.16F, 0.175F, 0.2F, 0.215F, 0.2F, 0.19F};
 		long time = world.getWorldTime() % 24000L;
 		
-		time_bonus = (time_table[(int)(time * 0.0001)]);
+		time_bonus = time_table[(int)(time / 1000L)];
 		return temp - time_bonus;
 		
 	}
 	
 	public static float getHumidity(World world, BlockPos pos)
 	{
-		float a = getTemperature(world, pos);
 		float b = CoroUtilCompatibility.getAdjustedTemperature(world, world.getBiome(pos), pos);
+		if(b <= 0.0F) return 0.0F;
+		float a = getTemperature(world, pos);
 		return Math.max((a / b) - Maths.clamp(a - 1.0F, 0.0F, 1.0F), 0.0F);
 	}
 }

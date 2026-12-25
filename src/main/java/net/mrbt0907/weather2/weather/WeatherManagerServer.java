@@ -274,9 +274,9 @@ public class WeatherManagerServer extends WeatherManager
 		mainNBT.setTag("frontData", frontNBT);
 		mainNBT.setTag("stormData", weatherNBT);
 		mainNBT.setFloat("cloudIntensity", cloudIntensity);
-		mainNBT.setFloat("ticksFrontFormed", ticksFrontFormed);
-		mainNBT.setFloat("ticksSandstormFormed", ticksSandstormFormed);
-		mainNBT.setFloat("ticksStormFormed", ticksStormFormed);
+		mainNBT.setLong("ticksFrontFormed", ticksFrontFormed);
+		mainNBT.setLong("ticksSandstormFormed", ticksSandstormFormed);
+		mainNBT.setLong("ticksStormFormed", ticksStormFormed);
 		mainNBT.setTag("windMan", windManager.writeToNBT(new NBTTagCompound()));
 		mainNBT.setInteger("stormChanceToday", stormChanceToday);
 
@@ -382,7 +382,7 @@ public class WeatherManagerServer extends WeatherManager
 			}
 			else
 			{
-				FrontObject front = new FrontObject(this, new Vec3(nbt.getInteger("layer"), nbt.getDouble("posX"), nbt.getDouble("posZ")), nbt.getInteger("layer"));
+				FrontObject front = new FrontObject(this, new Vec3(nbt.getDouble("posX"), nbt.getDouble("posX"), nbt.getDouble("posZ")), nbt.getInteger("layer"));
 				front.readNBT(nbt);
 				fronts.put(front.getUUID(), front);
 				Weather2.debug("Loaded front " + front.getUUID().toString());
@@ -591,11 +591,10 @@ public class WeatherManagerServer extends WeatherManager
 					ticksStormFormed = world.getTotalWorldTime() + ConfigStorm.storm_spawn_delay;
 				return (!ConfigStorm.disable_tornados || !ConfigStorm.disable_cyclones) && ticksStormFormed < world.getTotalWorldTime() && systems.size() < ConfigStorm.max_weather_objects;
 			case 2:
-				/*ticks = ticksSandstormFormed - world.getTotalWorldTime();
+				ticks = ticksSandstormFormed - world.getTotalWorldTime();
 				if (ticks > ConfigSand.sandstorm_spawn_delay)
 					ticksSandstormFormed = world.getTotalWorldTime() + ConfigSand.sandstorm_spawn_delay;
-				return !ConfigSand.disable_sandstorms && ticksSandstormFormed < world.getTotalWorldTime() && systems.size() < ConfigStorm.max_weather_objects;*/
-				return false;
+				return !ConfigSand.disable_sandstorms && ticksSandstormFormed < world.getTotalWorldTime() && systems.size() < ConfigStorm.max_weather_objects;
 			default:
 				return false;
 		}

@@ -679,6 +679,7 @@ public class WeatherUtilBlock
 				}
 			} else {
 				Weather2.debug("wat! - " + statePlaceLayerable);
+				break;
 			}
 		}
 		
@@ -879,20 +880,24 @@ public class WeatherUtilBlock
 		return null;
 	}
 	
-	
 	public static boolean canReachBlock(World world, BlockPos pos)
 	{
 		return WeatherUtilBlock.canReachBlock(world, pos, 1);
 	}
-	
-	public static boolean canReachBlock(World world, BlockPos pos, int range)
-	{
-		if (!world.isBlockLoaded(pos)) return false;
-		if (WeatherUtilBlock.getHeightSafe(world, pos).getY() - 1 == pos.getY()) return true;
-			
-		for (int i = 1; i <= range; i++)
-			if (WeatherUtilBlock.getHeightSafe(world, pos.north(i)).getY() <= pos.getY() || WeatherUtilBlock.getHeightSafe(world, pos.east(i)).getY() <= pos.getY() || WeatherUtilBlock.getHeightSafe(world, pos.south(i)).getY() <= pos.getY() || WeatherUtilBlock.getHeightSafe(world, pos.west(i)).getY() <= pos.getY())
+
+	public static boolean canReachBlock(World world, BlockPos pos, int range) {
+		if(!world.isBlockLoaded(pos)) {
+			return false;
+		}
+		if(WeatherUtilBlock.getHeightSafe(world, pos).getY() - 1 == pos.getY()) {
+			return true;
+		}
+
+		for(int i = 1; i <= range; i++) {
+			if(WeatherUtilBlock.getHeightSafe(world, pos.north(i)).getY() <= pos.getY() || WeatherUtilBlock.getHeightSafe(world, pos.east(i)).getY() <= pos.getY() || WeatherUtilBlock.getHeightSafe(world, pos.south(i)).getY() <= pos.getY() || WeatherUtilBlock.getHeightSafe(world, pos.west(i)).getY() <= pos.getY()) {
 				return true;
+			}
+		}
 		return false;
 	}
 	
@@ -971,6 +976,6 @@ public class WeatherUtilBlock
 		if (world.isRemote)
 			return world.getChunk(x >> 4, z >> 4);
 		else
-			return ((ChunkProviderServer) world.getChunkProvider()).loadChunk(x>>4, z>>4);
+			return ((ChunkProviderServer)world.getChunkProvider()).loadChunk(x >> 4, z >> 4);
 	}
 }

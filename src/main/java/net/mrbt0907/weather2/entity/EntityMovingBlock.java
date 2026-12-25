@@ -25,6 +25,8 @@ import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.RayTraceResult.Type;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import net.minecraftforge.event.world.WorldEvent;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.network.ByteBufUtils;
 import net.minecraftforge.fml.common.registry.IEntityAdditionalSpawnData;
 import net.mrbt0907.weather2.api.WeatherDamageSource;
@@ -128,6 +130,11 @@ public class EntityMovingBlock extends Entity implements IEntityAdditionalSpawnD
 	public static void resetEntities()
 	{
 		EntityMovingBlock.loadedEntities.clear();
+	}
+
+	public static void removeEntities(int dimension)
+	{
+		EntityMovingBlock.loadedEntities.remove(dimension);
 	}
 
 	@Override
@@ -340,9 +347,9 @@ public class EntityMovingBlock extends Entity implements IEntityAdditionalSpawnD
 	@Override
 	public void setDead()
     {
-		super.setDead();
-		if (!world.isRemote && storm != null)
+		if(!this.isDead && !world.isRemote && storm != null)
 			storm.flyingBlocks = Math.max(storm.flyingBlocks - 1, 0);
+		super.setDead();
     }
 	
 	@Override
@@ -363,12 +370,17 @@ public class EntityMovingBlock extends Entity implements IEntityAdditionalSpawnD
 	{
 		nbt.setString("Tile", Block.REGISTRY.getNameForObject(block).toString());
 		nbt.setByte("Metadata", (byte)metadata);
+		nbt.setInteger("Mode", mode);
+		nbt.setInteger("Age", age);
+		nbt.setBoolean("NoCollision", noCollision);
+		nbt.setInteger("GravityDelay", gravityDelay);
 		
 		if (tileClass != null)
 			nbt.setString("TileClass", tileClass.getName());
 		if (tileEntityNBT != null)
 			nbt.setTag("TileEntity", tileEntityNBT);
 	}
+
 
 	@Override
 	public boolean writeToNBTOptional(@Nonnull NBTTagCompound compound)
@@ -384,6 +396,10 @@ public class EntityMovingBlock extends Entity implements IEntityAdditionalSpawnD
 		metadata = nbt.getByte("Metadata") & 15;
 		state = block.getStateFromMeta(metadata);
 		material = state.getMaterial();
+		if(nbt.hasKey("Mode")) mode = nbt.getInteger("Mode");
+		if(nbt.hasKey("Age")) age = nbt.getInteger("Age");
+		if(nbt.hasKey("NoCollision")) noCollision = nbt.getBoolean("NoCollision");
+		if(nbt.hasKey("GravityDelay")) gravityDelay = nbt.getInteger("GravityDelay");
 		
 		if (nbt.hasKey("TileClass"))
 			try {tileClass = (Class<? extends TileEntity>) Class.forName(nbt.getString("TileClass"));}
@@ -396,6 +412,7 @@ public class EntityMovingBlock extends Entity implements IEntityAdditionalSpawnD
 		else
 			tileEntityNBT = null;
 	}
+
 
 	@Override
 	public void writeSpawnData(ByteBuf data)
