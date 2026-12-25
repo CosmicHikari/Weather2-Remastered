@@ -234,17 +234,26 @@ public class Maths
     
 	public static int wrapDegrees(int degrees)
 	{
-		return degrees < 0 || degrees > 359 ? degrees % 360 : degrees;
+		int d = degrees % 360;
+		if(d >= 180) d -= 360;
+		if(d < -180) d += 360;
+		return d;
 	}
 	
 	public static float wrapDegrees(float degrees)
 	{
-		return degrees < 0.0F || degrees > 359.0F ? degrees % 360.0F : degrees;
+		float d = degrees % 360.0F;
+		if(d >= 180.0F) d -= 360.0F;
+		if(d < -180.0F) d += 360.0F;
+		return d;
 	}
-	
+
 	public static double wrapDegrees(double degrees)
 	{
-		return degrees < 0.0D || degrees > 359.0D ? degrees % 360.0D : degrees;
+		double d = degrees % 360.0D;
+		if(d >= 180.0D) d -= 360.0D;
+		if(d < -180.0D) d += 360.0D;
+		return d;
 	}
 	
 	public static double fastATan2(double y, double x)
