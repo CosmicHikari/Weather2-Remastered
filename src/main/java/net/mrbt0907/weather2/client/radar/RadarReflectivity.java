@@ -397,7 +397,7 @@ public class RadarReflectivity {
 
 	private static void toColor(double dbz, float[] out, int index, boolean snow) {
 		if(dbz < DBZ[0]) {
-			if(dbz <= 0.0D) {
+			if(dbz <= 0.0D || !ConfigMisc.radar_show_drizzle) {
 				out[index + 3] = 0.0F;
 				return;
 			}

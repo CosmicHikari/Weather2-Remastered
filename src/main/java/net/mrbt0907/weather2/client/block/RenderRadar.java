@@ -210,8 +210,12 @@ public class RenderRadar extends TileEntitySpecialRenderer<TileEntity>
 			GlStateManager.popMatrix();
 		});
 
+		/*
+		// Uncomment this to enable the cone in Logo/Normal mode. It's disabled by default because it looks ugly
 		if(upgrade && radar.renderAlpha > 0.02F)
 			renderForecasts(radar, x, y, z, plate, playerViewY, radar.renderAlpha);
+		*/
+		RadarReflectivity.drawSweep(radar, x, y, z, now);
 	}
 
 	private void renderForecasts(TileRadar radar, double x, double y, double z, double plate, float playerViewY, float alpha)
