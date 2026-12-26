@@ -12,6 +12,7 @@ import net.mrbt0907.weather2.block.tile.TileRadar;
 
 @Mod.EventBusSubscriber(value = Side.CLIENT, modid = Weather2.MODID)
 public class RadarInteraction {
+	private static final String[] NAMES = {"Logo", "Reflectivity (dBZ)", "Velocity (m/s)", "Correlation (CC)"};
 	private static long lastToggle = 0L;
 	@SubscribeEvent
 	public static void onRightClickBlock(RightClickBlock event) {
@@ -24,13 +25,24 @@ public class RadarInteraction {
 		long now = System.currentTimeMillis();
 		if(now - lastToggle < 400L) return;
 		lastToggle = now;
-		int modes = radar.getTier() >= 2 ? 3 : 2;
 		boolean back = event.getEntityPlayer() != null && event.getEntityPlayer().isSneaking();
-		radar.radarMode = (radar.radarMode + (back ? modes - 1 : 1)) % modes;
+		radar.radarMode = nextMode(radar.radarMode, back, radar.getTier());
 		radar.markDirty();
-		String[] names = {"Logo", "Reflectivity (dBZ)", "Velocity (m/s)"};
 		if(event.getEntityPlayer() != null) {
-			event.getEntityPlayer().sendMessage(new TextComponentString("Radar mode: " + names[radar.radarMode]));
+			event.getEntityPlayer().sendMessage(new TextComponentString("\u00A7bRadar mode: \u00A7f" + NAMES[radar.radarMode]));
 		}
+	}
+
+	/**Mode 1 requires Doppler. Modes 2 and 3 require pulsed Doppler, since both the velocity and dual-polarization data come from a pulsed radar*/
+	private static int nextMode(int current, boolean back, int tier) {
+		int step = back ? 3 : 1;
+		int next = current;
+		for(int i = 0; i < 4; i++) {
+			next = (next + step) % 4;
+			if(next >= 1 && tier < 1) continue;
+			if(next >= 2 && tier < 2) continue;
+			return next;
+		}
+		return 0;
 	}
 }

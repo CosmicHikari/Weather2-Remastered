@@ -22,6 +22,7 @@ import net.mrbt0907.weather2.api.weather.WeatherEnum.Stage;
 import net.mrbt0907.weather2.block.tile.TileRadar;
 import net.mrbt0907.weather2.client.NewSceneEnhancer;
 import net.mrbt0907.weather2.client.event.ClientTickHandler;
+import net.mrbt0907.weather2.client.radar.RadarCorrelation;
 import net.mrbt0907.weather2.client.radar.RadarForecast;
 import net.mrbt0907.weather2.client.radar.RadarReflectivity;
 import net.mrbt0907.weather2.client.radar.RadarVelocity;
@@ -113,11 +114,16 @@ public class RenderRadar extends TileEntitySpecialRenderer<TileEntity>
 			if(radar.radarMode == 1) {
 				RadarReflectivity.render(radar, x, y, z, scanId, now);
 				renderLivingLabel("Reflectivity (dBZ) - " + (int) radar.pingRange + " blocks", x, y + 1.9F, z, 1, 150, 10, playerViewY, 1.0F);
-			} else {
+			} else if(radar.radarMode == 2) {
 				RadarVelocity.render(radar, x, y, z, scanId, now);
 				renderLivingLabel("\u00A7fVelocity (m/s) \u00A77- " + (int) radar.pingRange + " blocks", x, y + 1.9F, z, 1, 150, 10, playerViewY, 1.0F);
 				renderLivingLabel("\u00A7aToward \u00A77/ \u00A7cAway", x, y + 2.0F, z, 1, 90, 10, playerViewY, 1.0F);
 				renderVelocityMarkers(radar, x, y, z, playerViewY);
+			} else {
+				RadarCorrelation.render(radar, x, y, z, scanId, now);
+				renderLivingLabel("\u00A7fCorrelation (CC) \u00A77- " + (int) radar.pingRange + " blocks", x, y + 1.9F, z, 1, 150, 10, playerViewY, 1.0F);
+				renderLivingLabel("\u00A7dUniform \u00A77/ \u00A79Debris", x, y + 2.0F, z, 1, 90, 10, playerViewY, 1.0F);
+				renderCorrelationMarkers(radar, x, y, z, playerViewY);
 			}
 			RadarReflectivity.drawSweep(radar, x, y, z, now);
 			if(upgrade) {
@@ -276,6 +282,25 @@ public class RenderRadar extends TileEntitySpecialRenderer<TileEntity>
 			// To demonstrate the shape
 			// String tag = (mark.tornadic ? "\u00A7cTVS " + RadarReflectivity.variantName(mark.variant) + " " : "\u00A76MESO ") + (int) mark.shear + " m/s";
 			String tag = (mark.tornadic ? "\u00A7cTVS " : "\u00A76MESO ") + (int) mark.shear + " m/s";
+			GlStateManager.pushMatrix();
+			GlStateManager.translate(ox, 0.0D, oz);
+			renderLivingLabel(tag, x, y + 1.5F, z, 1, font.getStringWidth(tag), 5, playerViewY, 1.0F);
+			GlStateManager.translate(-ox, 0.0D, -oz);
+			GlStateManager.popMatrix();
+		}
+	}
+
+	private void renderCorrelationMarkers(TileRadar radar, double x, double y, double z, float playerViewY) {
+		List<RadarCorrelation.Marker> marks = RadarCorrelation.markers(radar.getPos());
+		if(marks.isEmpty()) return;
+		FontRenderer font = Minecraft.getMinecraft().getRenderManager().getFontRenderer();
+		BlockPos pos = radar.getPos();
+		double scale = (radar.renderRange - 0.5D) / radar.pingRange;
+		for(int i = 0; i < marks.size(); i++) {
+			RadarCorrelation.Marker mark = marks.get(i);
+			double ox = (mark.wx - pos.getX()) * scale;
+			double oz = (mark.wz - pos.getZ()) * scale;
+			String tag = "\u00A79TDS \u00A7f" + String.format("%.2f", mark.cc);
 			GlStateManager.pushMatrix();
 			GlStateManager.translate(ox, 0.0D, oz);
 			renderLivingLabel(tag, x, y + 1.5F, z, 1, font.getStringWidth(tag), 5, playerViewY, 1.0F);
