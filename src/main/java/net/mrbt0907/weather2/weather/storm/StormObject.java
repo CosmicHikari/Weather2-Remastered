@@ -187,6 +187,7 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 		lightning = nbt.getFloat("lightning");
 		isViolent = nbt.getBoolean("isViolent");
 		isFirenado = nbt.getBoolean("isFirenado");
+		flyingBlocks = nbt.getInteger("flyingBlocks");
 		name = nbt.getString("stormName");
 		shouldConvert = nbt.getBoolean("shouldConvert");
 		shouldBuildHumidity = nbt.getBoolean("shouldBuildHumidity");
@@ -223,6 +224,7 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 		nbt.setBoolean("shouldConvert", shouldConvert);
 		nbt.setBoolean("shouldBuildHumidity", shouldBuildHumidity);
 		nbt.setBoolean("isFirenado", isFirenado);
+		nbt.setInteger("flyingBlocks", flyingBlocks);
 		nbt.setBoolean("canProgress", canProgress);
 		nbt.setBoolean("neverDissipate", neverDissipate);
 		nbt.setBoolean("alwaysProgresses", alwaysProgresses);
@@ -444,9 +446,7 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 					i1 = updateLCG >> 2;
 					xxx = i1 & 15;
 					zzz = i1 >> 8 & 15;
-					double d0 = pos.posX - (xx + xxx);
-					double d2 = pos.posZ - (zz + zzz);
-					if ((double)MathHelper.sqrt(d0 * d0 + d2 * d2) > size)
+					if(warpedDistance(xx + xxx, zz + zzz) > size)
 						continue;
 					
 					setBlockHeight = world.getPrecipitationHeight(new BlockPos(xxx + x, 0, zzz + z)).getY();
@@ -1147,15 +1147,64 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 	@Override
 	public float getDownfall(Vec3 pos)
 	{
-		float distance = Math.max((float) Maths.distanceSq(pos.posX, pos.posZ, this.pos.posX, this.pos.posZ) - size * 0.75F, 0.0F);
+		float distance = Math.max((float) warpedDistance(pos.posX, pos.posZ) - size * 0.75F, 0.0F);
 		float mult = 1.0F - Math.min(distance / (size * 0.25F), 1.0F);
 		return getDownfall() * mult;
+	}
+
+	/**Storm shape parameter, 0..1 scaled to [min,max]. Derived from the UUID*/
+	private double shapeParam(int index, double min, double max)
+	{
+		long h = getUUID().getMostSignificantBits() * 31L + getUUID().getLeastSignificantBits() + index * 0x9E3779B97F4A7C15L;
+		h = (h ^ (h >>> 32)) * 0xD6E8FEB86659FD93L;
+		h ^= h >>> 32;
+		double t = (h & 0xFFFFFFFFL) / (double) 0x100000000L;
+		return min + (max - min) * t;
+	}
+
+	/**Anisotropic distance: stretched leading edge, spiral bands in supercells, and a dry inlet notch in tornadoes. Where this exceeds a certain size does not rain*/
+	private double warpedDistance(double px, double pz)
+	{
+		double dx = px - this.pos.posX;
+		double dz = pz - this.pos.posZ;
+		double r = Math.sqrt(dx * dx + dz * dz);
+		if(r < 1.0D || !ConfigStorm.structured_precipitation) return r;
+		double ux = dx / r;
+		double uz = dz / r;
+		double mx = motion.posX;
+		double mz = motion.posZ;
+		double ms = Math.sqrt(mx * mx + mz * mz);
+		double fx = ms > 1.0E-4D ? mx / ms : 1.0D;
+		double fz = ms > 1.0E-4D ? mz / ms : 0.0D;
+		double jitter = shapeParam(1, -1.0D, 1.0D) * Math.toRadians(25.0D);
+		double cj = Math.cos(jitter);
+		double sj = Math.sin(jitter);
+		double jx = fx * cj - fz * sj;
+		double jz = fx * sj + fz * cj;
+		double along = ux * jx + uz * jz;
+		double cross = -ux * jz + uz * jx;
+		double stretch = 1.0D + shapeParam(0, -0.25D, 0.55D) * along;
+		double bands = 1.0D;
+		if(stage >= Stage.THUNDER.getStage())
+		{
+			double phase = (getUUID().getLeastSignificantBits() & 0xFFL) / 255.0D * (Math.PI * 2.0D);
+			int k = 2 + (int) shapeParam(3, 0.0D, 2.999D);
+			bands = 1.0D + shapeParam(2, 0.04D, 0.18D) * Math.sin(k * Math.atan2(cross, along) + phase);
+		}
+		double notch = 1.0D;
+		if(isTornado() && stage >= Stage.SEVERE.getStage())
+		{
+			double ang = Math.atan2(cross, along);
+			double c = Math.cos(ang + Math.PI * 0.75D);
+			if(c > 0.0D) notch = 1.0D + shapeParam(4, 0.25D, 0.60D) * c * c * c;
+		}
+		return r * bands * notch / stretch;
 	}
 
 	@Override
 	public float getDownfall(BlockPos pos)
 	{
-		float distance = Math.max((float) pos.getDistance((int)this.pos.posX, pos.getY(), (int)this.pos.posZ) - size * 0.75F, 0.0F);
+		float distance = Math.max((float) warpedDistance(pos.getX(), pos.getZ()) - size * 0.75F, 0.0F);
 		float mult = 1.0F - Math.min(distance / (size * 0.25F), 1.0F);
 		return getDownfall() * mult;
 	}
@@ -1163,7 +1212,7 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 	@Override
 	public boolean hasDownfall(Vec3 pos)
 	{
-		return hasDownfall() && this.pos.distanceSq(pos.posX, this.pos.posY, pos.posZ) <= size && world.canSeeSky(pos.toBlockPos());
+		return hasDownfall() && warpedDistance(pos.posX, pos.posZ) <= size && world.canSeeSky(pos.toBlockPos());
 	}
 
 	@Override

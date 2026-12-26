@@ -63,6 +63,7 @@ public class RecipeRegistry
 		addShaped(false, new ItemStack(ItemRegistry.itemWetBulb, 1), " A , B , C ", "ingotIron", "wool", new ItemStack(ItemRegistry.itemBulb, 1));
 		addShaped(false, new ItemStack(ItemRegistry.itemLCD0, 3), "ABA,BCB,ABA", "paneGlass", "dustRedstone", "dustGlowstone");
 		addShaped(false, new ItemStack(ItemRegistry.itemLCD1, 1), "AAA,AAA,AAA", new ItemStack(ItemRegistry.itemLCD0, 1));
+		addShaped(false, new ItemStack(BlockRegistry.radar_upgrade, 1), "ABA,CDC,ABA", "ingotIron", new ItemStack(ItemRegistry.itemAntenna1, 1), new ItemStack(ItemRegistry.itemCPU1, 1), new ItemStack(Items.COMPASS));
 		Weather2.debug("Finished registering recipies...");
 	}
 	
