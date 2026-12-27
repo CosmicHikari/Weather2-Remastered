@@ -219,4 +219,9 @@ public class TileRadar extends TileEntity implements ITickable
 	public void onDataPacket(NetworkManager net, SPacketUpdateTileEntity ptk) {
 		this.readFromNBT(ptk.getNbtCompound());
 	}
+
+	@Override
+	public boolean shouldRenderInPass(int pass) {
+		return pass == 1;
+	}
 }
