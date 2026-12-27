@@ -138,6 +138,11 @@ public class CommandWeather2 extends CommandBase
 			switch(args[0].toLowerCase())
 			{
 				case "config":
+					if (!hasPermission(sender, 4))
+					{
+						say(sender, "nopermission");
+						break;
+					}
 					if (size > 1)
 						switch (args[1].toLowerCase())
 						{
