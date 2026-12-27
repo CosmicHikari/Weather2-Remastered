@@ -4,13 +4,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ITickable;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import net.mrbt0907.weather2.api.weather.IWeatherDetectable;
 import net.mrbt0907.weather2.api.weather.WeatherEnum.Type;
+import net.mrbt0907.weather2.client.event.ClientTickHandler;
 import net.mrbt0907.weather2.client.gui.elements.GuiRadarObject;
+import net.mrbt0907.weather2.client.weather.WeatherManagerClient;
 import net.mrbt0907.weather2.config.ConfigMisc;
 import net.mrbt0907.weather2.config.ConfigStorm;
 import net.mrbt0907.weather2.util.Maths;
@@ -112,12 +116,12 @@ public class TileRadar extends TileEntity implements ITickable
 		}
 	}
 	
-		@SideOnly(Side.CLIENT)
+	@SideOnly(Side.CLIENT)
 	public void tickClient()
 	{
 		if (world != null && world.getTotalWorldTime() % pingRate == 0)
 		{
-			net.mrbt0907.weather2.client.weather.WeatherManagerClient wm = net.mrbt0907.weather2.client.event.ClientTickHandler.weatherManager;
+			WeatherManagerClient wm = ClientTickHandler.weatherManager;
 			if (wm == null) return;
 
 			boolean debug = ConfigMisc.debug_mode_radar;
@@ -134,13 +138,14 @@ public class TileRadar extends TileEntity implements ITickable
 			}
 
 			systems.clear();
+			double rangeSq = pingRange * pingRange;
 			for (FrontObject front : wm.getFronts())
 			{
 				if (front == null) continue;
 
 				if (!front.isGlobal())
 				{
-					if (Maths.distanceSq(radarPos.posX, radarPos.posY, radarPos.posZ, front.pos.posX, radarPos.posY, front.pos.posZ) <= pingRange)
+					if (Maths.distanceSq(radarPos.posX, radarPos.posY, radarPos.posZ, front.pos.posX, radarPos.posY, front.pos.posZ) <= rangeSq)
 					{
 						systems.add(new GuiRadarObject(front));
 						front.getWeatherObjects().forEach(so -> {
@@ -194,4 +199,24 @@ public class TileRadar extends TileEntity implements ITickable
         refresh();
         radarMode = tag.getInteger("radarMode");
     }
+
+	@Override
+	public NBTTagCompound getUpdateTag() {
+		return this.writeToNBT(new NBTTagCompound());
+	}
+
+	@Override
+	public void handleUpdateTag(NBTTagCompound tag) {
+		this.readFromNBT(tag);
+	}
+
+	@Override
+	public SPacketUpdateTileEntity getUpdatePacket() {
+		return new SPacketUpdateTileEntity(this.pos, 1, this.getUpdateTag());
+	}
+
+	@Override
+	public void onDataPacket(NetworkManager net, SPacketUpdateTileEntity ptk) {
+		this.readFromNBT(ptk.getNbtCompound());
+	}
 }
