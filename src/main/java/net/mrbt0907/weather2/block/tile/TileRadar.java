@@ -145,7 +145,7 @@ public class TileRadar extends TileEntity implements ITickable
 
 				if (!front.isGlobal())
 				{
-					if (Maths.distanceSq(radarPos.posX, radarPos.posY, radarPos.posZ, front.pos.posX, radarPos.posY, front.pos.posZ) <= rangeSq)
+					if (Maths.distanceSq(radarPos.posX, radarPos.posY, radarPos.posZ, front.pos.posX, radarPos.posY, front.pos.posZ) <= pingRange)
 					{
 						systems.add(new GuiRadarObject(front));
 						front.getWeatherObjects().forEach(so -> {
