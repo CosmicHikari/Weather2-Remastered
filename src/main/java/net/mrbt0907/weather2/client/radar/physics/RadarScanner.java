@@ -79,8 +79,14 @@ public final class RadarScanner {
 		World world = radar.getWorld();
 		if(world == null) return;
 		long tick = world.getTotalWorldTime();
-		vol.range = Math.max(64.0D, radar.pingRange)*0.5D;
-		vol.gateLen = vol.range/vol.gates;
+		double newRange = Math.max(64.0D, radar.pingRange) * 0.5D;
+		if(newRange != vol.range) {
+			vol.range = newRange;
+			vol.gateLen = vol.range / vol.gates;
+			vol.clear();
+			rayCursor = 0;
+			meshDirty = true;
+		}
 		int period = Math.max(20, ConfigMisc.radar_sweep_ticks);
 		double step = 360.0D/RAYS;
 		if(lastTick < 0L) lastTick = tick;
