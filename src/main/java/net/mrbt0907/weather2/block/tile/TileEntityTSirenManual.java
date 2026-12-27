@@ -56,18 +56,21 @@ public class TileEntityTSirenManual extends TileEntity implements ITickable
             if(sound != null) sound.setRepeat(true);
     }
     
-    private void tickAlert()
-    {
-        if (!world.isRemote && world.getTotalWorldTime() % 5L == 0L)
-        {
-            List<Entity> entities = new ArrayList<Entity>(world.loadedEntityList);
-            for (Entity entity : entities)
-            	if (entity instanceof EntityLiving && entity.getDistanceSq(pos) < 120.0D)
-                	((EntityLiving)entity).tasks.taskEntries.forEach(task -> {
-                		if (task.action instanceof EntityAITakeCover) ((EntityAITakeCover)task.action).isAlert = true;
-                	});
-        }
-    }
+    private void tickAlert() {
+		if(!world.isRemote && world.getTotalWorldTime() % 5L == 0L) {
+			double rangeSq = 64.0D * 64.0D;
+			List<Entity> entities = new ArrayList<Entity>(world.loadedEntityList);
+			for (Entity entity : entities) {
+                if(entity instanceof EntityLiving && entity.getDistanceSq(pos) < rangeSq) {
+                    ((EntityLiving)entity).tasks.taskEntries.forEach(task -> {
+						if (task.action instanceof EntityAITakeCover) {
+                            ((EntityAITakeCover)task.action).alert(EntityAITakeCover.ALERT_DURATION);
+                        }
+					});
+                }	
+            }
+		}
+	}
     
     @Override
     public void invalidate()

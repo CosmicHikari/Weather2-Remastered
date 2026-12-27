@@ -114,19 +114,23 @@ public class TileSiren extends TileEntity implements ITickable
 
     
     private void tickAlert()
-    {
-    	if (!world.isRemote && world.getTotalWorldTime() % 5L == 0L)
-        {
-            if(!shouldAlert()) return;
-            double rangeSq = 64.0D * 64.0D;
-            List<Entity> entities = new ArrayList<Entity>(world.loadedEntityList);
-            for (Entity entity : entities)
-            	if (entity instanceof EntityLiving && entity.getDistanceSq(pos) < rangeSq)
-                	((EntityLiving)entity).tasks.taskEntries.forEach(task -> {
-                		if (task.action instanceof EntityAITakeCover) ((EntityAITakeCover)task.action).isAlert = true;
-                	});
-        }
-    }
+	{
+		if (!world.isRemote && world.getTotalWorldTime() % 5L == 0L)
+		{
+			if(!shouldAlert()) return;
+			double rangeSq = 64.0D * 64.0D;
+			List<Entity> entities = new ArrayList<Entity>(world.loadedEntityList);
+			for (Entity entity : entities) {
+                if (entity instanceof EntityLiving && entity.getDistanceSq(pos) < rangeSq) {
+                    ((EntityLiving)entity).tasks.taskEntries.forEach(task -> {
+						if (task.action instanceof EntityAITakeCover) {
+                            ((EntityAITakeCover)task.action).alert(EntityAITakeCover.ALERT_DURATION);
+                        }
+					});
+                }
+            }
+		}
+	}
 
     public boolean shouldAlert() {
         WeatherManager manager = ServerTickHandler.getWeatherSystemForDim(world.provider.getDimension());
