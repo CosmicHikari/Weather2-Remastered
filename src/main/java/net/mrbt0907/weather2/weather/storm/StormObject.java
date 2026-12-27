@@ -975,7 +975,7 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 		for (; center_direction >= 180F; center_direction -= 360F);
 
 		double disty = Maths.clamp(pos.posY - dy, 0, pos.posY);
-		double dist = Maths.distanceSq(dx, dz, pos.posX, pos.posZ);
+		double dist = Math.sqrt(dx * dx + dz * dz);
 		
 		double pull_direction = (10D / weight) * ((Math.abs((maxHeight - disty)) / maxHeight));
 		float lift_force = 0.0F;
