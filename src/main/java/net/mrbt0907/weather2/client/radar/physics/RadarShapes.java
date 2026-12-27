@@ -140,7 +140,7 @@ public final class RadarShapes
 		return shape;
 	}
 
-	/**Una pasada por punto: reflectividad, velocidad radial y correlacion.*/
+	/**Cross-section: reflectivity, radial velocity, and correlation*/
 	public static void sample(Shape[] shapes, int count, double wx, double wz, long time, double ux, double uz, Out out)
 	{
 		out.reset();
