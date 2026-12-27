@@ -40,11 +40,18 @@ public class ConfigMisc implements IConfigEX {
 	public static double pulse_doppler_radar_range = 2048.0D;
 	@Permission(0)
 	@IntegerRange(min = 32, max = 128)
-	@Comment("Resolution of the reflectivity and velocity radar grids. Higher is sharper but costs more per ping.")
+	@Comment("Radar range gates on the radius. Higher value = greater radial resolution")
 	public static int radar_grid_resolution = 96;
 	@Permission(0)
 	@Comment("Paints the light-rain footprint (the pale green area) around the echo cores. Off shows only the cores.")
 	public static boolean radar_show_drizzle = false;
+	@Permission(0)
+	@IntegerRange(min=20, max=600)
+	@Comment("Number of ticks it takes for the antenna to complete one full rotation")
+	public static int radar_sweep_ticks = 100;
+	@Permission(0)
+	@Comment("Cut out the echoes where the terrain blocks the beam, and draw the radial shadow in gray")
+	public static boolean radar_show_blockage = false;
 	
 	//Weather
 	@Hidden

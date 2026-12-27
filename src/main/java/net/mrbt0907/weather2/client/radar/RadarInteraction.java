@@ -29,7 +29,7 @@ public class RadarInteraction {
 		radar.radarMode = nextMode(radar.radarMode, back, radar.getTier());
 		radar.markDirty();
 		if(event.getEntityPlayer() != null) {
-			event.getEntityPlayer().sendMessage(new TextComponentString("\u00A7bRadar mode: \u00A7f" + NAMES[radar.radarMode]));
+			event.getEntityPlayer().sendMessage(new TextComponentString("Radar mode: " + NAMES[radar.radarMode]));
 		}
 	}
 

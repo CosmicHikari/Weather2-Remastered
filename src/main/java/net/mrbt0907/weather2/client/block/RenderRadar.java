@@ -215,13 +215,6 @@ public class RenderRadar extends TileEntitySpecialRenderer<TileEntity>
 			GlStateManager.translate(-posRenderOffset.posX, 0, -posRenderOffset.posZ);
 			GlStateManager.popMatrix();
 		});
-
-		/*
-		// Uncomment this to enable the cone in Logo/Normal mode. It's disabled by default because it looks ugly
-		if(upgrade && radar.renderAlpha > 0.02F)
-			renderForecasts(radar, x, y, z, plate, playerViewY, radar.renderAlpha);
-		*/
-		RadarReflectivity.drawSweep(radar, x, y, z, now);
 	}
 
 	private void renderForecasts(TileRadar radar, double x, double y, double z, double plate, float playerViewY, float alpha)
@@ -274,7 +267,7 @@ public class RenderRadar extends TileEntitySpecialRenderer<TileEntity>
 		if(marks.isEmpty()) return;
 		FontRenderer font = Minecraft.getMinecraft().getRenderManager().getFontRenderer();
 		BlockPos pos = radar.getPos();
-		double scale = (radar.renderRange - 0.5D) / radar.pingRange;
+		double scale = (radar.renderRange - 0.5D) * 2.0D / radar.pingRange;
 		for(int i = 0; i < marks.size(); i++) {
 			RadarVelocity.Marker mark = marks.get(i);
 			double ox = (mark.wx - pos.getX()) * scale;
@@ -295,7 +288,7 @@ public class RenderRadar extends TileEntitySpecialRenderer<TileEntity>
 		if(marks.isEmpty()) return;
 		FontRenderer font = Minecraft.getMinecraft().getRenderManager().getFontRenderer();
 		BlockPos pos = radar.getPos();
-		double scale = (radar.renderRange - 0.5D) / radar.pingRange;
+		double scale = (radar.renderRange - 0.5D) * 2.0D / radar.pingRange;
 		for(int i = 0; i < marks.size(); i++) {
 			RadarCorrelation.Marker mark = marks.get(i);
 			double ox = (mark.wx - pos.getX()) * scale;
