@@ -278,7 +278,7 @@ public class NewSceneEnhancer implements Runnable {
         if (overcast != overcastTarget)
             overcast = Maths.adjust(overcast, overcastTarget, rate);
 
-        if (!ConfigClient.enable_vanilla_rain && ConfigClient.precipitation_particle_rate > 0.0D && rain != 0.0F) {
+        if (ConfigClient.enable_precipitation && !ConfigClient.enable_vanilla_rain && ConfigClient.precipitation_particle_rate > 0.0D && rain != 0.0F) {
             ClientWorld clientWorld = MC.level instanceof ClientWorld ? MC.level : null;
             if (clientWorld == null) return;
 

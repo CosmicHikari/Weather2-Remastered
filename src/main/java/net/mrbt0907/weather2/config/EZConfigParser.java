@@ -51,6 +51,7 @@ public class EZConfigParser {
                     ConfigSand.disable_sandstorms = value == 0;
                     break;
                 case EZGuiAPI.BC_FREQUENCY:
+                    applyFrequencyAimPreset(value);
                     switch (value) {
                         case 0:
                             ConfigFront.max_front_objects = 3;
@@ -112,8 +113,6 @@ public class EZConfigParser {
                             ConfigStorm.storm_spawn_chance_min = 100;
                             ConfigStorm.storm_spawn_chance_max = 100;
                             ConfigStorm.storm_spawn_delay = 200;
-                            ConfigStorm.storms_aim_at_player = true;
-                            ConfigStorm.storm_aim_accuracy_in_angle = 0;
                             ConfigSand.sandstorm_spawn_1_in_x = 3;
                             ConfigSand.sandstorm_spawn_delay = 1000;
                             break;
@@ -186,6 +185,11 @@ public class EZConfigParser {
 
         nbtSaveDataServer();
         ConfigManager.save();
+    }
+
+    public static void applyFrequencyAimPreset(int value) {
+        ConfigStorm.storms_aim_at_player = true;
+        ConfigStorm.storm_aim_accuracy_in_angle = value == 6 ? 0 : 35;
     }
 
     public static void processClientData(CompoundNBT cache) {
