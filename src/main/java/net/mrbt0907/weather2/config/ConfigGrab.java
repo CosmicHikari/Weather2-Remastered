@@ -64,6 +64,10 @@ public class ConfigGrab implements IConfigEX {
     @Comment("See config file for examples. A list of blocks to be replaced by storms. Use commas and/or spaces to separate each entry. Do not use quotation marks. \"!\" Will remove entries set by other mods. \"#\" Will specify a block with a specific metadata value.  Use = without spaces to indicate the replacement block. Accepted formats - modid:name=modid:replacement, name=replacement, modid:name=replacement, name=modid:replacement")
     public static String replace_list_entries = "leaves=minecraft:air, leaves2=minecraft:air, minecraft:grass=dirt, minecraft:red_flower=minecraft:air, minecraft:double_plant=minecraft:air, minecraft:tallgrass=minecraft:air";
     @Enforce
+    @FloatRange(min = 0.0F, max = 100.0F)
+    @Comment("Percent chance for tornado block sampling to strip a surface log in place. 0 disables. Needs a stripped_<original> variant; counts toward Max Replaced Blocks.")
+    public static float tornado_strip_logs_chance = 0.0F;
+    @Enforce
     @Comment("Should the entity grab list also find similarly named entities?")
     public static boolean entity_blacklist_partial_match = false;
     @Enforce

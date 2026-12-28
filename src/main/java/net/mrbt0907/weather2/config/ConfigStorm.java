@@ -97,6 +97,9 @@ public class ConfigStorm implements IConfigEX {
     @Comment("Maximum chance of any cloud to become a storm. Range is 0 to 100.")
     public static int storm_spawn_chance_max = 40;
     @Enforce
+    @Comment("Per-dimension multipliers for the daily natural storm chance, e.g. minecraft:overworld=1.5, minecraft:the_nether=0.0. Unlisted dimensions use the normal roll.")
+    public static String dimension_storm_chance_multipliers = "";
+    @Enforce
     @IntegerRange(min = 0)
     @Comment("The time in ticks it takes for all weather to spawn")
     public static int storm_spawn_delay = 750;

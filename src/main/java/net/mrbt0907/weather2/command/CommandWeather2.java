@@ -421,11 +421,15 @@ public class CommandWeather2 {
             default:
                 isRaining = true;
 
-                if (type.matches("(ef|f)\\d+"))
-                    stage = Stage.TORNADO.getStage() + Integer.parseInt(type.replaceAll("\\D*", ""));
-                else if (type.matches("(category|c)\\d+")) {
-                    isCyclone = true;
-                    stage = Stage.TROPICAL_STORM.getStage() + Integer.parseInt(type.replaceAll("\\D*", ""));
+                try {
+                    if (type.matches("(ef|f)\\d+"))
+                        stage = Math.min(9, Stage.TORNADO.getStage() + Integer.parseInt(type.replaceAll("\\D*", "")));
+                    else if (type.matches("(category|c)\\d+")) {
+                        isCyclone = true;
+                        stage = Math.min(9, Stage.TROPICAL_STORM.getStage() + Integer.parseInt(type.replaceAll("\\D*", "")));
+                    }
+                } catch (NumberFormatException ignored) {
+                    stage = -1;
                 }
         }
 
@@ -472,6 +476,7 @@ public class CommandWeather2 {
 
         for (String flag : flagsArray) {
             flag = flag.toLowerCase();
+            try {
             switch (flag) {
                 case "alwaysprogress":
                     if (!alwaysProgress) {
@@ -509,10 +514,15 @@ public class CommandWeather2 {
                     break;
                 case "dontconvert":
                 case "noconvert":
-                case "convert":
                     if (shouldConvert) {
                         shouldConvert = false;
                         flagsStr += ", Never Converts To Hurricane";
+                    }
+                    break;
+                case "convert":
+                    if (!shouldConvert) {
+                        shouldConvert = true;
+                        flagsStr += ", Converts To Hurricane";
                     }
                     break;
                 case "ishailing":
@@ -544,12 +554,12 @@ public class CommandWeather2 {
                                                             Float.parseFloat(flag.replaceAll("[^\\d\\.]*", ""));
                             flagsStr += ", Aiming at " + angle + " degrees";
                         }
-                    } else if (flag.matches("speed=[\\d\\.]+")) {
+                    } else if (flag.matches("speed=\\d+(?:\\.\\d+)?")) {
                         if (speed < 0.0F) {
                             speed = Float.parseFloat(flag.replaceAll("[^\\d\\.]*", "")) * 0.05F;
                             flagsStr += ", Moving At " + (speed * 20.0F) + " M/s";
                         }
-                    } else if (flag.matches("size=[\\d\\.%]+")) {
+                    } else if (flag.matches("size=\\d+(?:\\.\\d+)?%?")) {
                         if (sizeMultiplier < 0.0F) {
                             sizeMultiplier = Float.parseFloat(flag.replaceAll("[^\\d\\.]*", "")) * 0.01F;
                             flagsStr += ", Will Grow " + (sizeMultiplier * 100.0F) + "%" +
@@ -563,6 +573,8 @@ public class CommandWeather2 {
                         }
                     }
                     break;
+            }
+            } catch (NumberFormatException ignored) {
             }
         }
 

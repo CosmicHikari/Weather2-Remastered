@@ -181,6 +181,7 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
         overrideAngle = nbt.getBoolean("overrideAngle");
         overrideMotion = nbt.getBoolean("overrideMotion");
         maxRevives = nbt.getInteger("maxRevives");
+        revives = nbt.getInteger("revives");
     }
 
     @Override
@@ -197,7 +198,7 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
         nbt.setInteger("levelCurIntensityStage", stage);
         nbt.setFloat("levelCurStagesIntensity", intensity);
         nbt.setFloat("intensityRate", intensityRate);
-        nbt.setFloat("levelStormIntensityMax", stageMax);
+        nbt.setInteger("levelStormIntensityMax", stageMax);
         nbt.setFloat("levelCurStageSize", funnelSize);
         nbt.setFloat("levelCurStageWind", windSpeed);
         nbt.setFloat("levelCurStageSizeRate", sizeRate);
@@ -214,6 +215,7 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
         nbt.setBoolean("overrideAngle", overrideAngle);
         nbt.setBoolean("overrideMotion", overrideMotion);
         nbt.setInteger("maxRevives", maxRevives);
+        nbt.setInteger("revives", revives);
         return nbt;
     }
 
