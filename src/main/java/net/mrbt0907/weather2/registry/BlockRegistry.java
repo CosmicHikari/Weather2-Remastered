@@ -12,6 +12,7 @@ import net.mrbt0907.weather2.Weather2;
 import net.mrbt0907.weather2.block.BlockAnemometer;
 import net.mrbt0907.weather2.block.BlockMachine;
 import net.mrbt0907.weather2.block.BlockNewRadar;
+import net.mrbt0907.weather2.block.BlockRadarUpgrade;
 import net.mrbt0907.weather2.block.BlockNewSensor;
 import net.mrbt0907.weather2.block.BlockNewSiren;
 import net.mrbt0907.weather2.block.BlockNewWeatherConstructor;
@@ -50,6 +51,7 @@ public class BlockRegistry
 	//public static final Block hygrometer = new BlockNewSensor(0.25F, 250.0D, false, true, false, false);
 	public static final Block weather_doppler_radar = new BlockNewRadar(1);
 	public static final Block weather_pulse_radar = new BlockNewRadar(2);
+	public static final Block radar_upgrade = new BlockRadarUpgrade();
 	public static final Block weather_humidifier = new BlockNewWeatherConstructor();
 	public static final Block weather_humidifier_2 = new BlockNewWeatherConstructor();
 	public static final Block weather_conditioner = new BlockNewWeatherDeflector();
@@ -85,6 +87,7 @@ public class BlockRegistry
 		BlockRegistry.addBlock("weather_forecast", BlockRegistry.weather_radar);
 		BlockRegistry.addBlock("weather_forecast_2", BlockRegistry.weather_doppler_radar);
 		BlockRegistry.addBlock("weather_forecast_3", BlockRegistry.weather_pulse_radar);
+		BlockRegistry.addBlock("radar_upgrade", BlockRegistry.radar_upgrade);
 		BlockRegistry.addBlock("weather_machine", BlockRegistry.weather_constructor);
 		BlockRegistry.addBlock("weather_deflector", BlockRegistry.weather_deflector);
 		BlockRegistry.addBlock("anemometer", BlockRegistry.anemometer);

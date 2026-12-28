@@ -1,0 +1,8 @@
+{
+  "parent": "block/cube_bottom_top",
+  "textures": {
+    "top": "weather2:blocks/radar_upgrade_top",
+    "bottom": "weather2:blocks/radar_upgrade_side",
+    "side": "weather2:blocks/radar_upgrade_side"
+  }
+}

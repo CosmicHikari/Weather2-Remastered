@@ -2,6 +2,7 @@ itemGroup.weather2remaster=Weather2 Remastered
 entity.lightning_bolt.name=Lightning Bolt
 entity.moving_block.name=Flying Block
 entity.weather_hail.name=Hail Stone
+tile.radar_upgrade.name=Radar Forecast Upgrade
 tile.weather_forecast.name=Basic Radar
 tile.weather_forecast_2.name=Doppler Radar
 tile.weather_forecast_3.name=Pulse Doppler Radar

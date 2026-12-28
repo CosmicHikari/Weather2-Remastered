@@ -14,6 +14,9 @@ public class ConfigStorm implements IConfigEX
 	@Comment("Whether or not to use the Enhanced Fujita Scale for tornados.")
     public static boolean enable_ef_scale = false;
 	@Enforce
+	@Comment("It gives storms a non-circular precipitation pattern: the leading edge extends along the storm's path, spiral bands in supercells, and a notch of dry inflow in tornado-producing storms")
+	public static boolean structured_precipitation = false;
+	@Enforce
 	@DoubleRange(min=0.0D)
 	@Comment("A multiplier for modifying the exponential growth of the sizes of storms. Use increments of 0.1 as that is considered a big increase.")
 	public static double storm_size_curve_mult = 1.05D;
