@@ -1,5 +1,6 @@
 # Weather2-Remastered
 - The official remaster initially created by Mrbt0907, now being maintained by CosmicHikari and the W2R Contributors.
+- You can find us on Discord at https://discord.gg/jfWWvkVvf5 .
 
 ## WHEN 1.20+???
 **We are supporting 1.12.2 and 1.16.5. Nothing newer at this point in time.**
