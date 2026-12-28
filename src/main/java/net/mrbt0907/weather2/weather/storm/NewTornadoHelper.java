@@ -53,9 +53,11 @@ public class NewTornadoHelper {
                     blockPos = new BlockPos(x, maxHeight, z);
                     blockPos = WeatherUtilBlock.getHeightSafe(world, blockPos).below();
 
-                    if (grabbed <= ConfigGrab.max_grabbed_blocks && NewTornadoHelper.grabBlock(storm, world, blockPos))
+                    if (replaced < ConfigGrab.max_replaced_blocks && NewTornadoHelper.tryStripBlock(storm, world, blockPos))
+                        replaced++;
+                    else if (grabbed < ConfigGrab.max_grabbed_blocks && NewTornadoHelper.grabBlock(storm, world, blockPos))
                         grabbed++;
-                    else if (replaced <= ConfigGrab.max_replaced_blocks && NewTornadoHelper.replaceBlock(storm, world, blockPos))
+                    else if (replaced < ConfigGrab.max_replaced_blocks && NewTornadoHelper.replaceBlock(storm, world, blockPos))
                         replaced++;
                 }
             }
@@ -109,6 +111,33 @@ public class NewTornadoHelper {
         });
     }
 
+    public static boolean tryStripBlock(StormObject storm, World world, BlockPos pos) {
+        if (world.isClientSide || ConfigGrab.tornado_strip_logs_chance <= 0.0F) return false;
+        BlockState state = world.getBlockState(pos);
+        if (!WeatherUtilBlock.canGrabBlock(storm, pos, state)) return false;
+        BlockState strippedState = TornadoStripping.strippedState(state);
+        if (strippedState == null) return false;
+        if (isBlacklistedByTornadoLists(state)) return false;
+        if (!Maths.chance(ConfigGrab.tornado_strip_logs_chance * 0.01D)) return false;
+        try {
+            ChunkUtils.setBlockState(world, pos, strippedState);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static boolean isBlacklistedByTornadoLists(BlockState state) {
+        ResourceLocation id = state.getBlock().getRegistryName();
+        if (id == null) return true;
+        String key = id.toString();
+        if (ConfigGrab.enable_grab_list && ConfigGrab.grab_list_blacklist
+                && WeatherAPI.getGrabList().exists(key))
+            return true;
+        return ConfigGrab.enable_replace_list && ConfigGrab.replace_list_blacklist
+                && WeatherAPI.getReplaceList().exists(key);
+    }
+
     public static boolean grabBlock(StormObject storm, World world, BlockPos pos) {
         if (storm.flyingBlocks >= (ConfigGrab.max_flying_blocks < 0 ? Integer.MAX_VALUE : ConfigGrab.max_flying_blocks)
                 || ConfigGrab.enable_list_sharing && Maths.chance(50))
@@ -122,7 +151,11 @@ public class NewTornadoHelper {
         String id = block.getRegistryName().toString();
         String metaID = id;
 
-        if (ConfigGrab.enable_grab_list ? (WeatherAPI.getGrabList().exists(metaID) || WeatherAPI.getGrabList().exists(id)) : !ConfigGrab.enable_replace_list) {
+        boolean listed = WeatherAPI.getGrabList().exists(metaID) || WeatherAPI.getGrabList().exists(id);
+        boolean allowedByList = ConfigGrab.enable_grab_list
+                ? (ConfigGrab.grab_list_blacklist ? !listed : listed)
+                : !ConfigGrab.enable_replace_list;
+        if (allowedByList) {
             if (ConfigGrab.grab_list_strength_match && !(WeatherUtilBlock.checkResistance(storm, metaID) || WeatherUtilBlock.checkResistance(storm, id)))
                 return false;
 
@@ -162,13 +195,17 @@ public class NewTornadoHelper {
         String metaID = id;
         ConfigList replaceList = WeatherAPI.getReplaceList();
 
-        if (ConfigGrab.enable_replace_list && (replaceList.exists(metaID) || replaceList.exists(id))) {
+        boolean listed = replaceList.exists(metaID) || replaceList.exists(id);
+        boolean shouldReplace = ConfigGrab.replace_list_blacklist ? !listed : listed;
+        if (ConfigGrab.enable_replace_list && shouldReplace) {
             if (ConfigGrab.replace_list_strength_match && !(WeatherUtilBlock.checkResistance(storm, metaID) || WeatherUtilBlock.checkResistance(storm, id)))
                 return false;
 
-            Object[] replacements = replaceList.getValues(id);
-            if (replacements == null)
+            Object[] replacements = listed ? replaceList.getValues(id) : null;
+            if (replacements == null && listed)
                 replacements = replaceList.getValues(metaID);
+            if (replacements == null && ConfigGrab.replace_list_blacklist)
+                replacements = new Object[]{"minecraft:air"};
 
             if (replacements != null && replacements.length > 0) {
                 String replacement = (String) replacements[Maths.random(0, replacements.length - 1)];
@@ -181,8 +218,16 @@ public class NewTornadoHelper {
                     }
                     replacement = replacement.replaceAll("\\#.*", "");
                 }
-                ChunkUtils.setBlockState(world, pos, ForgeRegistries.BLOCKS.getValue(new ResourceLocation(replacement)).defaultBlockState());
-                return true;
+                try {
+                    ResourceLocation replacementId = ResourceLocation.tryParse(replacement);
+                    if (replacementId == null) return false;
+                    Block replacementBlock = ForgeRegistries.BLOCKS.getValue(replacementId);
+                    if (replacementBlock == null) return false;
+                    ChunkUtils.setBlockState(world, pos, replacementBlock.defaultBlockState());
+                    return true;
+                } catch (Exception e) {
+                    return false;
+                }
             }
         }
 
