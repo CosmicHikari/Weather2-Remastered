@@ -24,6 +24,7 @@ import net.minecraftforge.fml.common.registry.IEntityAdditionalSpawnData;
 import net.minecraftforge.fml.network.NetworkHooks;
 import net.mrbt0907.weather2.api.WeatherDamageSource;
 import net.mrbt0907.weather2.registry.EntityRegistry;
+import net.mrbt0907.weather2.util.HailBlockFilter;
 import net.mrbt0907.weather2.util.Maths;
 
 import javax.annotation.Nonnull;
@@ -86,6 +87,7 @@ public class EntityHail extends Entity implements IWindHandler, IEntityAdditiona
 
     @Override
     public void tick() {
+        baseTick();
         Vector3d motion = this.getDeltaMovement();
         double motionX = motion.x;
         double motionY = motion.y;
@@ -118,7 +120,7 @@ public class EntityHail extends Entity implements IWindHandler, IEntityAdditiona
 
             double speed = Maths.speedSq(motionX, motionY, motionZ);
             if (speed > 0.2F) {
-                if (tickCount % 5 == 0 && EntityMovingBlock.loadedEntities.containsKey(level.dimension()))
+                if (level.getGameTime() % 5L == 0L && EntityMovingBlock.loadedEntities.containsKey(level.dimension()))
                     for (Entity entity : EntityMovingBlock.loadedEntities.get(level.dimension())) {
                         AxisAlignedBB expandedBox = entity.getBoundingBox().inflate(this.getBbWidth());
                         Optional<Vector3d> hitPoint = expandedBox.clip(start_point, end_point);
@@ -158,7 +160,8 @@ public class EntityHail extends Entity implements IWindHandler, IEntityAdditiona
 
                     float hardness = target.getDestroySpeed(level, target_pos);
 
-                    if (hardness >= 0.0F && hardness < getWeight() * speed * speed_penalty) {
+                    if (hardness >= 0.0F && hardness < getWeight() * speed * speed_penalty
+                            && HailBlockFilter.canBreak(target_block)) {
                         dampening = 1.0F / (hardness + 1.0F);
                         dampening = dampening > 1.0F ? 1.0F : dampening;
                         motionX *= dampening;

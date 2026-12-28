@@ -122,6 +122,12 @@ public class ConfigMisc implements IConfigEX {
     @Comment("List of dimensions the mod can use for effects (use resource location format, e.g., 'minecraft:overworld, minecraft:the_nether')")
     public static String dimensions_effects = "minecraft:overworld";
     @Enforce
+    @Comment("Blocks hail can break. Leave empty to break any block below the hail damage threshold.")
+    public static String hail_break_blocks = "";
+    @Enforce
+    @Comment("Treat Hail Break Blocks as a blacklist: listed blocks are protected; unlisted blocks remain breakable.")
+    public static boolean hail_break_blocks_blacklist = false;
+    @Enforce
     @Comment("With repair mode on, enabling this will allow blocks to instantly repair when a tornado is not damaging it")
     public static boolean block_instant_repair = false;
     @Enforce
