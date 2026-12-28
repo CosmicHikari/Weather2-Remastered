@@ -3,7 +3,7 @@ name: Bug Report
 about: Create a report about a bug with the mod
 title: "<Minecraft Version> - <Describe Bug>"
 labels: Bug
-assignees: Mrbt0907
+assignees: CosmicHikari
 
 ---
 
