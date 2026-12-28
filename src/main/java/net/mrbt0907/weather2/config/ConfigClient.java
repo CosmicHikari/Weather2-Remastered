@@ -22,6 +22,12 @@ public class ConfigClient implements IConfigEX {
     @Comment("Enables on screen debug information about the current particle renderer")
     public static boolean enable_debug_renderer = false; // production version, changed from true
     @Permission(0)
+    @Comment("Blink radar icons after each ping. Disable to keep them fully visible.")
+    public static boolean radar_blink = true;
+    @Permission(0)
+    @Comment("Show the Weather2 EZ Config button in the pause menu")
+    public static boolean show_ez_config_button = true;
+    @Permission(0)
     @Comment("Enables falling leaves in the wind")
     public static boolean enable_falling_leaves = true;
     @Permission(0)

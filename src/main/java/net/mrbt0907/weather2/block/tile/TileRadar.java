@@ -12,6 +12,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 import net.mrbt0907.weather2.api.weather.IWeatherDetectable;
 import net.mrbt0907.weather2.api.weather.WeatherEnum.Type;
 import net.mrbt0907.weather2.client.gui.elements.GuiRadarObject;
+import net.mrbt0907.weather2.config.ConfigClient;
 import net.mrbt0907.weather2.config.ConfigMisc;
 import net.mrbt0907.weather2.config.ConfigStorm;
 import net.mrbt0907.weather2.registry.TileEntityRegistry;
@@ -105,6 +106,7 @@ public class TileRadar extends TileEntity implements ITickableTileEntity {
                 showDirection = true;
                 showWindSpeed = true;
                 liveRadar = true;
+                fadeRate = 0.001F;
                 break;
             case 2:
                 pingRate = 100;
@@ -114,6 +116,7 @@ public class TileRadar extends TileEntity implements ITickableTileEntity {
                 showDirection = false;
                 showWindSpeed = false;
                 liveRadar = false;
+                fadeRate = 0.0005F;
                 break;
             default:
                 pingRate = 200;
@@ -124,6 +127,7 @@ public class TileRadar extends TileEntity implements ITickableTileEntity {
                 showDirection = false;
                 showWindSpeed = false;
                 liveRadar = false;
+                fadeRate = 0.0035F;
         }
     }
 
@@ -167,7 +171,9 @@ public class TileRadar extends TileEntity implements ITickableTileEntity {
             renderAlpha = 1.0F;
         }
 
-        if (pingLength == 0) {
+        if (!ConfigClient.radar_blink) {
+            renderAlpha = 1.0F;
+        } else if (pingLength == 0) {
             renderAlpha = Math.max(0.0F, renderAlpha - fadeRate);
         }
 
@@ -194,7 +200,6 @@ public class TileRadar extends TileEntity implements ITickableTileEntity {
         super.load(state, tag);
         if (tag.contains("tier")) {
             tier = tag.getInt("tier");
-            fadeRate = tier == 0 ? 0.0035F : tier == 1 ? 0.001F : 0.0005F;
         }
         refresh();
     }
