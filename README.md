@@ -1,7 +1,5 @@
-# Weather2-Remastered
-The decent update of the Weather2 mod by Corosus!
-(Totally did not accidentally overwrite all of my files, sorry for the badly written readme)
-
+# Weather2-Remastered 1.12.2
+Welcome to the 1.12.2 development branch. You can find stable snapshots for 1.12.2 over at the Releases page.
 Please visit https://github.com/Corosauce/weather2 as he is the original creator of this mod.
 
 ## Dependencies
