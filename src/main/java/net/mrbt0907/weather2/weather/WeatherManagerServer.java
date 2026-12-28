@@ -59,8 +59,12 @@ public class WeatherManagerServer extends WeatherManager {
             FrontObject front;
             WeatherObject system;
 
-            if (world.getDayTime() % 24000 == 1)
-                stormChanceToday = Maths.random(ConfigStorm.storm_spawn_chance_min, ConfigStorm.storm_spawn_chance_max);
+            if (world.getDayTime() % 24000 == 1) {
+                int baseChance = Maths.random(ConfigStorm.storm_spawn_chance_min, ConfigStorm.storm_spawn_chance_max);
+                stormChanceToday = net.mrbt0907.weather2.util.DimensionChanceMultipliers.applyDailyChance(
+                        baseChance, ConfigStorm.dimension_storm_chance_multipliers,
+                        dim == null ? null : dim.location());
+            }
             List<FrontObject> fronts = new ArrayList<FrontObject>(this.fronts.values());
             List<WeatherObject> systems = getWeatherObjects();
             WeatherObject spawn = null;
