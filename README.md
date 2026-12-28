@@ -2,7 +2,7 @@
 - The official remaster initially created by Mrbt0907, now being maintained by CosmicHikari and the W2R Contributors.
 - You can find us on Discord at https://discord.gg/jfWWvkVvf5 .
 
-## WHEN 1.20+???
+## WHEN 1.19+???
 **We are supporting 1.12.2 and 1.16.5. Nothing newer at this point in time.**
 Please remember, we are developers with life committments and do not have time to work on this passion project 24/7/365.
 
