@@ -5,7 +5,6 @@ import net.minecraft.block.*;
 import net.minecraft.block.material.Material;
 import net.minecraft.util.Direction;
 import net.minecraft.util.math.*;
-import net.minecraft.util.math.shapes.VoxelShape;
 import net.minecraft.util.math.vector.Vector3d;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
@@ -53,80 +52,89 @@ public class WeatherUtilBlock {
     }
 
     public static void fillAgainstWallSmoothly(World world, Vec3 posSource, float directionYaw, float scanDistance, float fillRadius, Block blockLayerable, int heightDiff) {
-        BlockState stateTest = ChunkUtils.getBlockState(world, posSource.toBlockPos());
-        if (stateTest.getBlock() == blockLayerable) {
-            int heightTest = WeatherUtilBlock.getHeightForAnyBlock(stateTest);
-            if (heightTest < 8) {
-            }
-        }
+        final int yStart = MathHelper.floor(posSource.posY);
+        int y = yStart;
+        final float tickStep = 0.75F;
+        final double dirX = -Maths.fastSin(Math.toRadians(directionYaw));
+        final double dirZ = Maths.fastCos(Math.toRadians(directionYaw));
 
-        BlockPos posSourcei = posSource.toBlockPos();
-        int y = posSourcei.getY();
-        float tickStep = 0.75F;
-
-        Vec3 posLastNonWall = posSource.copy();
-        Vec3 posWall = null;
-        BlockPos lastScannedPosXZ = null;
+        int lastX = MathHelper.floor(posSource.posX);
+        int lastY = yStart;
+        int lastZ = MathHelper.floor(posSource.posZ);
+        int wallX = 0;
+        int wallY = 0;
+        int wallZ = 0;
+        boolean hitWall = false;
+        int lastScannedX = Integer.MIN_VALUE;
+        int lastScannedZ = Integer.MIN_VALUE;
         int previousBlockHeight = 0;
 
+        final BlockPos.Mutable probe = new BlockPos.Mutable();
+        final int maxY = world.getHeight();
+
         for (float i = 0; i < scanDistance; i += tickStep) {
-            double vecX = (-Maths.fastSin(Math.toRadians(directionYaw)) * (i));
-            double vecZ = (Maths.fastCos(Math.toRadians(directionYaw)) * (i));
+            double vecX = dirX * i;
+            double vecZ = dirZ * i;
             int x = MathHelper.floor(posSource.posX + vecX);
             int z = MathHelper.floor(posSource.posZ + vecZ);
-            BlockPos pos = new BlockPos(x, y, z);
-            BlockPos posXZ = new BlockPos(x, 0, z);
-            BlockState state = ChunkUtils.getBlockState(world, pos);
 
-            if (!posXZ.equals(lastScannedPosXZ)) {
-                lastScannedPosXZ = new BlockPos(posXZ);
-                VoxelShape shape = state.getShape(world, pos);
-                List<AxisAlignedBB> listAABBCollision = new ArrayList<>();
-                if (!shape.isEmpty()) listAABBCollision.add(shape.bounds().move(pos));
-
-                if (state.getMaterial() != Material.AIR && state.getMaterial() != Material.PLANT && !WeatherUtilBlock.safeReplaceCheck(state, world, pos) && !listAABBCollision.isEmpty()) {
-                    BlockPos posUp = new BlockPos(x, y + 1, z);
-                    BlockState stateUp = ChunkUtils.getBlockState(world, posUp);
-                    if (stateUp.getMaterial() == Material.AIR) {
-                        int height = WeatherUtilBlock.getHeightForAnyBlock(state);
-                        if (height - previousBlockHeight <= heightDiff) {
-                            if (height == 8) {
-                                previousBlockHeight = 0;
-                                y++;
-                            } else {
-                                previousBlockHeight = height;
-                            }
-                            posLastNonWall = new Vec3(posSource.posX + vecX, y, posSource.posZ + vecZ);
-                            continue;
-                        } else {
-                            posWall = new Vec3(posSource.posX + vecX, y, posSource.posZ + vecZ);
-                            break;
-                        }
-                    } else {
-                        posWall = new Vec3(posSource.posX + vecX, y, posSource.posZ + vecZ);
-                        break;
-                    }
-                } else {
-                    posLastNonWall = new Vec3(posSource.posX + vecX, y, posSource.posZ + vecZ);
-                }
-            } else {
+            if (x == lastScannedX && z == lastScannedZ)
                 continue;
+            lastScannedX = x;
+            lastScannedZ = z;
+
+            Chunk chunk = getLoadedChunk(world, x, z);
+            if (chunk == null)
+                break;
+
+            probe.set(x, y, z);
+            BlockState state = getInColumn(chunk, probe, y, maxY);
+            Material material = state.getMaterial();
+
+            if (material != Material.AIR && material != Material.PLANT
+                    && !WeatherUtilBlock.safeReplaceCheck(state, world, probe)
+                    && !state.getShape(world, probe).isEmpty()) {
+                probe.set(x, y + 1, z);
+                BlockState stateUp = getInColumn(chunk, probe, y + 1, maxY);
+                if (stateUp.getMaterial() == Material.AIR) {
+                    int height = WeatherUtilBlock.getHeightForAnyBlock(state);
+                    if (height - previousBlockHeight <= heightDiff) {
+                        if (height == 8) {
+                            previousBlockHeight = 0;
+                            y++;
+                        } else {
+                            previousBlockHeight = height;
+                        }
+                        lastX = x;
+                        lastY = y;
+                        lastZ = z;
+                        continue;
+                    }
+                }
+                // Too tall or blocked above: the previous block is the wall.
+                wallX = x;
+                wallY = y;
+                wallZ = z;
+                hitWall = true;
+                break;
             }
+
+            lastX = x;
+            lastY = y;
+            lastZ = z;
         }
 
-        if (posWall != null) {
-            BlockState state = ChunkUtils.getBlockState(world, posWall.toBlockPos());
-            BlockState state1 = ChunkUtils.getBlockState(world, posLastNonWall.toBlockPos().offset(1, 0, 0));
-            BlockState state22 = ChunkUtils.getBlockState(world, posLastNonWall.toBlockPos().offset(-1, 0, 0));
-            BlockState state3 = ChunkUtils.getBlockState(world, posLastNonWall.toBlockPos().offset(0, 0, 1));
-            BlockState state4 = ChunkUtils.getBlockState(world, posLastNonWall.toBlockPos().offset(0, 0, -1));
-            if (state.getBlock() == Blocks.CACTUS || state1.getBlock() == Blocks.CACTUS ||
-                    state22.getBlock() == Blocks.CACTUS || state3.getBlock() == Blocks.CACTUS || state4.getBlock() == Blocks.CACTUS)
+        if (hitWall) {
+            if (getBlockStateIfLoaded(world, wallX, wallY, wallZ).getBlock() == Blocks.CACTUS
+                    || getBlockStateIfLoaded(world, lastX + 1, lastY, lastZ).getBlock() == Blocks.CACTUS
+                    || getBlockStateIfLoaded(world, lastX - 1, lastY, lastZ).getBlock() == Blocks.CACTUS
+                    || getBlockStateIfLoaded(world, lastX, lastY, lastZ + 1).getBlock() == Blocks.CACTUS
+                    || getBlockStateIfLoaded(world, lastX, lastY, lastZ - 1).getBlock() == Blocks.CACTUS)
                 return;
-            BlockPos pos2 = new BlockPos(posLastNonWall.posX, posLastNonWall.posY, posLastNonWall.posZ);
-            BlockState state2 = ChunkUtils.getBlockState(world, pos2);
-            if (state2.getMaterial() == Material.WATER || state2.getMaterial() == Material.LAVA) return;
-            WeatherUtilBlock.trySpreadOnPos2(world, new BlockPos(posLastNonWall.posX, posLastNonWall.posY, posLastNonWall.posZ), 1, 1, 10, blockLayerable);
+            BlockState state2 = getBlockStateIfLoaded(world, lastX, lastY, lastZ);
+            if (state2.getMaterial() == Material.WATER || state2.getMaterial() == Material.LAVA)
+                return;
+            WeatherUtilBlock.trySpreadOnPos2(world, new BlockPos(lastX, lastY, lastZ), 1, 1, 10, blockLayerable);
         }
     }
 
@@ -284,32 +292,42 @@ public class WeatherUtilBlock {
 
     public static int trySpreadOnPos2(World world, BlockPos posSpreadTo, int amount, int amountAllowedToAdd, int maxDropAllowed, Block blockLayerable) {
         if (amount <= 0) return amount;
-        if (ChunkUtils.getBlockState(world, posSpreadTo.offset(0, 1, 0)).getMaterial() != Material.AIR) return amount;
+        final int x = posSpreadTo.getX();
+        final int z = posSpreadTo.getZ();
+        Chunk chunk = getLoadedChunk(world, x, z);
+        if (chunk == null) return amount;
 
-        BlockPos posCheckNonAir = new BlockPos(posSpreadTo);
-        BlockState stateCheckNonAir = ChunkUtils.getBlockState(world, posCheckNonAir);
+        final BlockPos.Mutable probe = new BlockPos.Mutable();
+        final int maxY = world.getHeight();
+
+        int y = posSpreadTo.getY();
+        probe.set(x, y + 1, z);
+        if (getInColumn(chunk, probe, y + 1, maxY).getMaterial() != Material.AIR) return amount;
+
+        probe.set(x, y, z);
+        BlockState stateCheckNonAir = getInColumn(chunk, probe, y, maxY);
         int depth = 0;
 
         while (stateCheckNonAir.getMaterial() == Material.AIR) {
-            posCheckNonAir = posCheckNonAir.offset(0, -1, 0);
-            stateCheckNonAir = ChunkUtils.getBlockState(world, posCheckNonAir);
+            y--;
+            probe.set(x, y, z);
+            stateCheckNonAir = getInColumn(chunk, probe, y, maxY);
             if (++depth > maxDropAllowed) return amount;
         }
 
-        BlockPos posCheckPlaceable = new BlockPos(posCheckNonAir);
-        BlockState stateCheckPlaceable = ChunkUtils.getBlockState(world, posCheckPlaceable);
+        BlockState stateCheckPlaceable = stateCheckNonAir;
+        int placeY = y;
         int distForPlaceableBlocks = 0;
 
         while (distForPlaceableBlocks < 10) {
-            VoxelShape shape = stateCheckPlaceable.getShape(world, posCheckPlaceable);
-            List<AxisAlignedBB> listAABBCollision = new ArrayList<>();
-            if (!shape.isEmpty()) listAABBCollision.add(shape.bounds().move(posCheckPlaceable));
-
-            if (stateCheckPlaceable.getBlock() != blockLayerable && WeatherUtilBlock.safeReplaceCheck(stateCheckPlaceable, world, posCheckPlaceable) && listAABBCollision.isEmpty()) {
-                posCheckPlaceable = posCheckPlaceable.offset(0, -1, 0);
-                stateCheckPlaceable = ChunkUtils.getBlockState(world, posCheckPlaceable);
+            if (stateCheckPlaceable.getBlock() == blockLayerable)
+                break;
+            if (WeatherUtilBlock.safeReplaceCheck(stateCheckPlaceable, world, probe) && stateCheckPlaceable.getShape(world, probe).isEmpty()) {
+                placeY--;
+                probe.setY(placeY);
+                stateCheckPlaceable = getInColumn(chunk, probe, placeY, maxY);
                 distForPlaceableBlocks++;
-            } else if (stateCheckPlaceable.isFaceSturdy(world, posCheckPlaceable, Direction.UP) || stateCheckPlaceable.getBlock() == blockLayerable) {
+            } else if (stateCheckPlaceable.isFaceSturdy(world, probe, Direction.UP)) {
                 break;
             } else {
                 return amount;
@@ -317,39 +335,56 @@ public class WeatherUtilBlock {
         }
 
         if (distForPlaceableBlocks >= 10) return amount;
-        if (!stateCheckPlaceable.isFaceSturdy(world, posCheckPlaceable, Direction.UP) && stateCheckPlaceable.getBlock() != blockLayerable) {
+        if (!stateCheckPlaceable.isFaceSturdy(world, probe, Direction.UP) && stateCheckPlaceable.getBlock() != blockLayerable) {
             Weather2.error("sandstorm: shouldnt be, failed a check somewhere!");
             return amount;
         }
 
-        for (int i = 0; i < distForPlaceableBlocks; i++)
-            ChunkUtils.setBlockState(world, posCheckNonAir.offset(0, -i, 0), Blocks.AIR.defaultBlockState());
+        for (int i = 0; i < distForPlaceableBlocks; i++) {
+            int clearY = y - i;
+            if (clearY < 0 || clearY >= maxY)
+                continue;
+            probe.set(x, clearY, z);
+            if (!chunk.getBlockState(probe).isAir())
+                ChunkUtils.setBlockState(world, probe, Blocks.AIR.defaultBlockState());
+        }
 
-        BlockPos posPlaceLayerable = new BlockPos(posCheckPlaceable);
-        BlockState statePlaceLayerable = ChunkUtils.getBlockState(world, posPlaceLayerable);
+        BlockState statePlaceLayerable = stateCheckPlaceable;
         int amountToAdd = amountAllowedToAdd;
 
-        while (amountAllowedToAdd > 0 && ChunkUtils.getBlockState(world, posPlaceLayerable.offset(0, 1, 0)).getMaterial() == Material.AIR) {
-            if (statePlaceLayerable.getBlock() == blockLayerable && WeatherUtilBlock.getHeightForLayeredBlock(statePlaceLayerable) < WeatherUtilBlock.layerableHeightPropMax) {
-                int height = WeatherUtilBlock.getHeightForLayeredBlock(statePlaceLayerable) + amountAllowedToAdd;
-                if (height > WeatherUtilBlock.layerableHeightPropMax) {
-                    amountAllowedToAdd = height - WeatherUtilBlock.layerableHeightPropMax;
-                    height = WeatherUtilBlock.layerableHeightPropMax;
-                } else {
-                    amountAllowedToAdd = 0;
+        while (amountAllowedToAdd > 0) {
+            probe.setY(placeY + 1);
+            if (getInColumn(chunk, probe, placeY + 1, maxY).getMaterial() != Material.AIR) break;
+
+            probe.setY(placeY);
+            if (statePlaceLayerable.getBlock() == blockLayerable) {
+                int layerHeight = WeatherUtilBlock.getHeightForLayeredBlock(statePlaceLayerable);
+                if (layerHeight < WeatherUtilBlock.layerableHeightPropMax) {
+                    int height = layerHeight + amountAllowedToAdd;
+                    if (height > WeatherUtilBlock.layerableHeightPropMax) {
+                        amountAllowedToAdd = height - WeatherUtilBlock.layerableHeightPropMax;
+                        height = WeatherUtilBlock.layerableHeightPropMax;
+                    } else {
+                        amountAllowedToAdd = 0;
+                    }
+                    try {
+                        ChunkUtils.setBlockState(world, probe, WeatherUtilBlock.setBlockWithLayerState(blockLayerable, height));
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
+                    if (height == WeatherUtilBlock.layerableHeightPropMax) {
+                        placeY++;
+                        probe.setY(placeY);
+                        statePlaceLayerable = getInColumn(chunk, probe, placeY, maxY);
+                    }
+                    continue;
                 }
-                try {
-                    ChunkUtils.setBlockState(world, posPlaceLayerable, WeatherUtilBlock.setBlockWithLayerState(blockLayerable, height));
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
-                if (height == WeatherUtilBlock.layerableHeightPropMax) {
-                    posPlaceLayerable = posPlaceLayerable.offset(0, 1, 0);
-                    statePlaceLayerable = ChunkUtils.getBlockState(world, posPlaceLayerable);
-                }
-            } else if (statePlaceLayerable.isFaceSturdy(world, posPlaceLayerable, Direction.UP)) {
-                posPlaceLayerable = posPlaceLayerable.offset(0, 1, 0);
-                statePlaceLayerable = ChunkUtils.getBlockState(world, posPlaceLayerable);
+            }
+
+            if (statePlaceLayerable.isFaceSturdy(world, probe, Direction.UP)) {
+                placeY++;
+                probe.setY(placeY);
+                statePlaceLayerable = getInColumn(chunk, probe, placeY, maxY);
             } else if (statePlaceLayerable.getMaterial() == Material.AIR) {
                 int height = amountAllowedToAdd;
                 if (height > WeatherUtilBlock.layerableHeightPropMax) {
@@ -359,13 +394,14 @@ public class WeatherUtilBlock {
                     amountAllowedToAdd = 0;
                 }
                 try {
-                    ChunkUtils.setBlockState(world, posPlaceLayerable, WeatherUtilBlock.setBlockWithLayerState(blockLayerable, height));
+                    ChunkUtils.setBlockState(world, probe, WeatherUtilBlock.setBlockWithLayerState(blockLayerable, height));
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
                 if (height == WeatherUtilBlock.layerableHeightPropMax) {
-                    posPlaceLayerable = posPlaceLayerable.offset(0, 1, 0);
-                    statePlaceLayerable = ChunkUtils.getBlockState(world, posPlaceLayerable);
+                    placeY++;
+                    probe.setY(placeY);
+                    statePlaceLayerable = getInColumn(chunk, probe, placeY, maxY);
                 }
             } else {
                 Weather2.debug("wat! - " + statePlaceLayerable);
@@ -546,5 +582,29 @@ public class WeatherUtilBlock {
             return world.getChunk(x >> 4, z >> 4);
         else
             return world.getChunkSource().getChunk(x >> 4, z >> 4, false);
+    }
+
+    private static Chunk getLoadedChunk(World world, int x, int z) {
+        if (world.isClientSide)
+            return world.getChunk(x >> 4, z >> 4);
+        return world.getChunkSource().getChunkNow(x >> 4, z >> 4);
+    }
+
+    /** Returns the block state in the current column, or air outside build height. */
+    private static BlockState getInColumn(Chunk chunk, BlockPos.Mutable probe, int y, int maxY) {
+        if (y < 0 || y >= maxY)
+            return Blocks.AIR.defaultBlockState();
+        probe.setY(y);
+        return chunk.getBlockState(probe);
+    }
+
+    /** Block lookup that does not load chunks. */
+    private static BlockState getBlockStateIfLoaded(World world, int x, int y, int z) {
+        if (y < 0 || y >= world.getHeight())
+            return Blocks.AIR.defaultBlockState();
+        Chunk chunk = getLoadedChunk(world, x, z);
+        if (chunk == null)
+            return Blocks.AIR.defaultBlockState();
+        return chunk.getBlockState(new BlockPos(x & 15, y, z & 15));
     }
 }
