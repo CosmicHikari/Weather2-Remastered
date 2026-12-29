@@ -40,6 +40,7 @@ public class WeatherManagerServer extends WeatherManager {
     private long ticksFrontFormed = 0L;
     private long ticksSandstormFormed = 0L;
     private long ticksStormFormed = 0L;
+    private String dimensionPath;
 
     public WeatherManagerServer(World world) {
         super(world);
@@ -54,6 +55,7 @@ public class WeatherManagerServer extends WeatherManager {
     public void tick() {
         super.tick();
         if (world != null) {
+            boolean hasPlayers = !world.players().isEmpty();
             tickWeatherCoverage(ticks);
 
             FrontObject front;
@@ -65,21 +67,33 @@ public class WeatherManagerServer extends WeatherManager {
                         baseChance, ConfigStorm.dimension_storm_chance_multipliers,
                         dim == null ? null : dim.location());
             }
-            List<FrontObject> fronts = new ArrayList<FrontObject>(this.fronts.values());
-            List<WeatherObject> systems = getWeatherObjects();
+
+            List<FrontObject> fronts = null;
+            for (FrontObject frontCheck : this.fronts.values()) {
+                if (frontCheck.isDead) {
+                    fronts = new ArrayList<FrontObject>(this.fronts.values());
+                    break;
+                }
+            }
+
+            List<WeatherObject> systems = this.systems.isEmpty() ? null : new ArrayList<WeatherObject>(this.systems.values());
             WeatherObject spawn = null;
             boolean spawned = false, spawnInFront = Maths.chance(ConfigFront.chance_to_spawn_storm_in_front * 0.01D);
 
-            for (int i = 0; i < fronts.size(); i++) {
-                front = fronts.get(i);
+            for (FrontObject currentFront : fronts != null ? fronts : this.fronts.values()) {
+                front = currentFront;
                 if (front.isDead) {
                     if (front.isGlobal()) {
                         front.reset();
-                        systems.forEach(weather -> PacketWeatherObject.remove(dim, weather));
-                        systems.clear();
+                        if (systems != null) {
+                            if (hasPlayers)
+                                systems.forEach(weather -> PacketWeatherObject.remove(dim, weather));
+                            systems.clear();
+                        }
                         front.isDead = false;
                     } else {
-                        PacketFrontObject.remove(dim, front);
+                        if (hasPlayers)
+                            PacketFrontObject.remove(dim, front);
                         removeFront(front.getUUID());
                     }
                 } else {
@@ -87,10 +101,11 @@ public class WeatherManagerServer extends WeatherManager {
                         spawn = front.createNaturalStorm();
                         if (spawn != null) {
                             spawned = true;
-                            PacketWeatherObject.create(dim, spawn);
+                            if (hasPlayers)
+                                PacketWeatherObject.create(dim, spawn);
                         }
                     }
-                    if (ticks % 40 == 0)
+                    if (hasPlayers && ticks % 40 == 0)
                         PacketFrontObject.update(dim, front);
                 }
             }
@@ -98,35 +113,41 @@ public class WeatherManagerServer extends WeatherManager {
             if (spawned)
                 ticksStormFormed = world.getGameTime() + ConfigStorm.storm_spawn_delay;
 
-            for (int i = 0; i < systems.size(); i++) {
-                system = systems.get(i);
+            if (systems != null) {
+                for (int i = 0; i < systems.size(); i++) {
+                    system = systems.get(i);
 
-                if (ticks % 20 == 0) {
-                    if (ConfigMisc.remove_storms_if_no_players && world.players().size() == 0 || WeatherUtilEntity.getClosestPlayer(world, system.posGround.posX, system.posGround.posY, system.posGround.posZ, ConfigSimulation.max_storm_distance) == null)
-                        system.ticksSinceNoNearPlayer += 20;
-                    else
-                        system.ticksSinceNoNearPlayer = 0;
+                    if (ticks % 20 == 0) {
+                        if (ConfigMisc.remove_storms_if_no_players && world.players().size() == 0
+                                || WeatherUtilEntity.getClosestPlayer(world,
+                                        system.posGround.posX, system.posGround.posY, system.posGround.posZ,
+                                        ConfigSimulation.max_storm_distance) == null)
+                            system.ticksSinceNoNearPlayer += 20;
+                        else
+                            system.ticksSinceNoNearPlayer = 0;
+                    }
+
+                    if (system.isDead || system.ticksSinceNoNearPlayer > 600 || ConfigMisc.aesthetic_mode) {
+                        if (hasPlayers)
+                            PacketWeatherObject.remove(dim, system);
+                        system.front.removeWeatherObject(system.getUUID());
+                    } else if (hasPlayers && ticks % system.getNetRate() == 0)
+                        PacketWeatherObject.update(dim, system);
                 }
-
-                if (system.isDead || system.ticksSinceNoNearPlayer > 600 || ConfigMisc.aesthetic_mode) {
-                    PacketWeatherObject.remove(dim, system);
-                    system.front.removeWeatherObject(system.getUUID());
-                } else if (ticks % system.getNetRate() == 0)
-                    PacketWeatherObject.update(dim, system);
             }
 
-            if (ticks % 40 == 0)
+            if (hasPlayers && ticks % 40 == 0)
                 volcanoObjects.forEach(vo -> PacketVolcanoObject.update(dim, vo));
 
-            if (ticks % 60 == 0) {
+            if (hasPlayers && ticks % 60 == 0) {
                 PacketWind.update(dim, windManager);
                 nbtStormsForIMC();
             }
 
             if (!ConfigMisc.aesthetic_mode) {
-                if (EZConfigParser.isWeatherEnabled(world.dimension().location().toString()) && world.getGameTime() % ConfigStorm.spawningTickRate == 0) {
+                if (EZConfigParser.isWeatherEnabled(getDimensionPath()) && world.getGameTime() % ConfigStorm.spawningTickRate == 0) {
                     List<PlayerEntity> players = new ArrayList<>(world.players());
-                    int layer, frontCount = fronts.size() + 1;
+                    int layer, frontCount = (fronts != null ? fronts.size() : this.fronts.size()) + 1;
 
                     for (PlayerEntity player : players) {
                         layer = Maths.random(2);
@@ -166,7 +187,7 @@ public class WeatherManagerServer extends WeatherManager {
         IServerWorldInfo worldInfo = (IServerWorldInfo) world.getLevelData();
         boolean isRaining = worldInfo.isRaining();
         boolean isThundering = worldInfo.isThundering();
-        if (EZConfigParser.isWeatherEnabled(world.dimension().location().toString())) {
+        if (EZConfigParser.isWeatherEnabled(getDimensionPath())) {
             if (!ConfigMisc.overcast_mode && ConfigMisc.server_weather_mode != -1) {
                 worldInfo.setRaining(ConfigMisc.server_weather_mode == 1);
                 worldInfo.setThundering(ConfigMisc.server_weather_mode == 1);
@@ -176,7 +197,7 @@ public class WeatherManagerServer extends WeatherManager {
                 worldInfo.setThundering(false);
         }
 
-        if (ticks % 40 == 0)
+        if (ticks % 40 == 0 && !world.players().isEmpty())
             PacketVanillaWeather.send(dim, isRaining ? isThundering ? 2 : 1 : 0, worldInfo.getRainTime());
 
         if (ticks % 200 == 0)
@@ -470,8 +491,7 @@ public class WeatherManagerServer extends WeatherManager {
 
     public void nbtStormsForIMC() {
         CompoundNBT nbt = new CompoundNBT();
-        List<WeatherObject> list = getWeatherObjects();
-        for (WeatherObject wo : list)
+        for (WeatherObject wo : systems.values())
             if (wo instanceof IWeatherRain && ((IWeatherRain) wo).hasDownfall() || wo instanceof IWeatherStaged && wo.getStage() > 0) {
                 wo.writeToNBT();
                 nbt.put("storm_" + wo.getUUID().toString(), wo.nbt.getNewNBT());
@@ -482,7 +502,7 @@ public class WeatherManagerServer extends WeatherManager {
     }
 
     protected boolean canSpawnWeather(int type) {
-        if (!EZConfigParser.isWeatherEnabled(world.dimension().location().toString()))
+        if (!EZConfigParser.isWeatherEnabled(getDimensionPath()))
             return false;
         long ticks;
 
@@ -502,5 +522,14 @@ public class WeatherManagerServer extends WeatherManager {
             default:
                 return false;
         }
+    }
+
+    private String getDimensionPath() {
+        String path = dimensionPath;
+        if (path == null) {
+            path = dim == null ? "" : dim.location().toString();
+            dimensionPath = path;
+        }
+        return path;
     }
 }

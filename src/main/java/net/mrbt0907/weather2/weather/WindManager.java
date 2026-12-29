@@ -5,7 +5,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.nbt.CompoundNBT;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.vector.Vector3d;
 import net.minecraft.world.World;
+import net.minecraft.world.gen.Heightmap;
 import net.minecraft.world.server.ServerWorld;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -70,17 +74,24 @@ public class WindManager {
                     World world = manager.getWorld();
                     if (world instanceof ServerWorld) {
                         ServerWorld serverWorld = (ServerWorld) world;
+                        boolean hasWeatherSystems = manager.hasWeatherSystems();
+
+                        if (!hasWeatherSystems && !cache.isEmpty())
+                            cache.clear();
+
+                        float uniformWindX = hasWeatherSystems ? 0.0F : getWindX(windAngle, windSpeed);
+                        float uniformWindZ = hasWeatherSystems ? 0.0F : getWindZ(windAngle, windSpeed);
 
                         for (Entity entity : serverWorld.getAllEntities()) {
-                            if (entity != null && entity.isAlive() && entity instanceof LivingEntity && WeatherUtilEntity.isEntityOutside(entity, true)) {
-                                Vec3 a = getWindVectors(
-                                        new Vec3(entity.getX(), entity.getY(), entity.getZ()),
-                                        new Vec3(entity.getDeltaMovement().x, entity.getDeltaMovement().y, entity.getDeltaMovement().z),
-                                        (float) (WeatherUtilEntity.getWeight(entity) * 8F * ConfigWind.windEntityWeightMult * (entity.isInWater() ? ConfigWind.windSwimmingWeightMult : 1.0F)),
-                                        0.05F,
-                                        5.0F
-                                );
-                                entity.setDeltaMovement(a.posX, a.posY, a.posZ);
+                            if (entity != null && entity.isAlive() && entity instanceof LivingEntity && isEntityOutside(entity)) {
+                                float weight = (float) (WeatherUtilEntity.getWeight(entity) * 8F
+                                        * ConfigWind.windEntityWeightMult
+                                        * (entity.isInWater() ? ConfigWind.windSwimmingWeightMult : 1.0F));
+
+                                if (hasWeatherSystems)
+                                    applyWind(entity, weight, 0.05F, 5.0F);
+                                else
+                                    applyUniformWind(entity, weight, uniformWindX, uniformWindZ, 0.05F, 5.0F);
                             }
                         }
                     }
@@ -106,10 +117,10 @@ public class WindManager {
             cache.clear();
 
         if (ConfigWind.enableWindAffectsEntities && mc.player != null && WeatherUtilEntity.isEntityOutside(mc.player, true)) {
-            Vec3 a = getWindVectors(new Vec3(mc.player.getX(), mc.player.getY(), mc.player.getZ()), new Vec3(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().y, mc.player.getDeltaMovement().z), (float) (WeatherUtilEntity.getWeight(mc.player) * 8.0F * ConfigWind.windPlayerWeightMult * (mc.player.isInWater() ? ConfigWind.windSwimmingWeightMult : 1.0F)), 0.05F, 5.0F);
-
-
-            mc.player.setDeltaMovement(a.posX, a.posY, a.posZ);
+            float weight = (float) (WeatherUtilEntity.getWeight(mc.player) * 8.0F
+                    * ConfigWind.windPlayerWeightMult
+                    * (mc.player.isInWater() ? ConfigWind.windSwimmingWeightMult : 1.0F));
+            applyWind(mc.player, weight, 0.05F, 5.0F);
         }
     }
 
@@ -210,12 +221,65 @@ public class WindManager {
 
 
     public void getEntityWindVectors(Object ent, float multiplier, float maxSpeed) {
+        double posX, posY, posZ;
 
-        Vec3 pos = manager.world.isClientSide ? new Vec3(Minecraft.getInstance().player.blockPosition()) : new Vec3(CoroUtilEntOrParticle.getPosX(ent), CoroUtilEntOrParticle.getPosY(ent), CoroUtilEntOrParticle.getPosZ(ent));
-        Vec3 motion = getWindVectors(pos, new Vec3(CoroUtilEntOrParticle.getMotionX(ent), CoroUtilEntOrParticle.getMotionY(ent), CoroUtilEntOrParticle.getMotionZ(ent)), WeatherUtilEntity.getWeight(ent), multiplier, maxSpeed);
+        if (manager.world.isClientSide) {
+            BlockPos playerPos = Minecraft.getInstance().player.blockPosition();
+            posX = playerPos.getX();
+            posY = playerPos.getY();
+            posZ = playerPos.getZ();
+        } else {
+            posX = CoroUtilEntOrParticle.getPosX(ent);
+            posY = CoroUtilEntOrParticle.getPosY(ent);
+            posZ = CoroUtilEntOrParticle.getPosZ(ent);
+        }
 
-        CoroUtilEntOrParticle.setMotionX(ent, motion.posX);
-        CoroUtilEntOrParticle.setMotionZ(ent, motion.posZ);
+        double motionX = CoroUtilEntOrParticle.getMotionX(ent);
+        double motionY = CoroUtilEntOrParticle.getMotionY(ent);
+        double motionZ = CoroUtilEntOrParticle.getMotionZ(ent);
+        float weight = WeatherUtilEntity.getWeight(ent);
+
+        WeatherObject wo = findWeatherObject(posX, posY, posZ);
+        float windX;
+        float windZ;
+
+        if (wo != null) {
+            float angle = getWindAngleForWeather(wo, posX, posY, posZ);
+            float speed = getWindSpeedForWeather(wo, windSpeed, posX, posY, posZ);
+            windX = getWindX(angle, speed);
+            windZ = getWindZ(angle, speed);
+        } else {
+            windX = getWindX(windAngle, windSpeed);
+            windZ = getWindZ(windAngle, windSpeed);
+        }
+
+        float objWeight = weight;
+
+        if (objWeight == 0.0F)
+            objWeight = 0.001F;
+        else if (objWeight < 0.0F)
+            return;
+
+        float objX = (float) motionX;
+        float objZ = (float) motionZ;
+
+        float weightDiff = 1F / objWeight;
+
+        float vecX = (objX - windX) * weightDiff;
+        float vecZ = (objZ - windZ) * weightDiff;
+
+        vecX *= multiplier;
+        vecZ *= multiplier;
+
+        float newX = Maths.clamp(objX - vecX, -maxSpeed, maxSpeed);
+        float newZ = Maths.clamp(objZ - vecZ, -maxSpeed, maxSpeed);
+
+        if (ent instanceof Entity) {
+            ((Entity) ent).setDeltaMovement(newX, motionY, newZ);
+        } else {
+            CoroUtilEntOrParticle.setMotionX(ent, newX);
+            CoroUtilEntOrParticle.setMotionZ(ent, newZ);
+        }
     }
 
     public Vec3 applyWindForceImpl(Vec3 pos, Vec3 motion, float weight) {
@@ -227,8 +291,8 @@ public class WindManager {
         float windAngle = getWindAngle(pos);
         float windSpeed = getWindSpeed(pos);
 
-        float windX = (float) -Maths.fastSin(Math.toRadians(windAngle)) * windSpeed;
-        float windZ = (float) Maths.fastCos(Math.toRadians(windAngle)) * windSpeed;
+        float windX = getWindX(windAngle, windSpeed);
+        float windZ = getWindZ(windAngle, windSpeed);
 
         float objX = (float) motion.posX;
         float objZ = (float) motion.posZ;
@@ -258,15 +322,93 @@ public class WindManager {
         return newMotion;
     }
 
+    private static void applyUniformWind(Entity entity, float weight, float windX, float windZ, float multiplier, float maxSpeed) {
+        float objWeight = weight;
+
+        if (objWeight == 0.0F)
+            objWeight = 0.001F;
+        else if (objWeight < 0.0F)
+            return;
+
+        Vector3d motion = entity.getDeltaMovement();
+        float objX = (float) motion.x;
+        float objZ = (float) motion.z;
+
+        float weightDiff = 1F / objWeight;
+
+        float vecX = (objX - windX) * weightDiff;
+        float vecZ = (objZ - windZ) * weightDiff;
+
+        vecX *= multiplier;
+        vecZ *= multiplier;
+
+        float newX = Maths.clamp(objX - vecX, -maxSpeed, maxSpeed);
+        float newZ = Maths.clamp(objZ - vecZ, -maxSpeed, maxSpeed);
+
+        entity.setDeltaMovement(newX, motion.y, newZ);
+    }
+
+    private void applyWind(Entity entity, float weight, float multiplier, float maxSpeed) {
+        double posX = entity.getX();
+        double posY = entity.getY();
+        double posZ = entity.getZ();
+
+        WeatherObject wo = findWeatherObject(posX, posY, posZ);
+        float windX;
+        float windZ;
+
+        if (wo != null) {
+            float angle = getWindAngleForWeather(wo, posX, posY, posZ);
+            float speed = getWindSpeedForWeather(wo, windSpeed, posX, posY, posZ);
+            windX = getWindX(angle, speed);
+            windZ = getWindZ(angle, speed);
+        } else {
+            windX = getWindX(windAngle, windSpeed);
+            windZ = getWindZ(windAngle, windSpeed);
+        }
+
+        applyUniformWind(entity, weight, windX, windZ, multiplier, maxSpeed);
+    }
+
+    private static boolean isEntityOutside(Entity entity) {
+        World world = entity.level;
+        int x = MathHelper.floor(entity.getX());
+        int z = MathHelper.floor(entity.getZ());
+        return world.getHeight(Heightmap.Type.MOTION_BLOCKING, x, z) < entity.getY() + 1.0D;
+    }
+
+    private static float getWindX(float angle, float speed) {
+        return (float) -Maths.fastSin(Math.toRadians(angle)) * speed;
+    }
+
+    private static float getWindZ(float angle, float speed) {
+        return (float) Maths.fastCos(Math.toRadians(angle)) * speed;
+    }
+
+    private static float getWindSpeedForWeather(WeatherObject wo, float baseWindSpeed, double posX, double posY, double posZ) {
+        float size = (wo.size * 0.90F);
+        double deltaX = wo.pos.posX - posX;
+        double deltaY = wo.pos.posY - posY;
+        double deltaZ = wo.pos.posZ - posZ;
+        double dist = Math.sqrt(deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ);
+        float speed = wo instanceof SandstormObject ? 7.5F : ((StormObject) wo).windSpeed;
+        double reach = wo instanceof SandstormObject ? size : ((StormObject) wo).funnelSize;
+        return Math.max(baseWindSpeed, (float) (speed * Math.min((size - dist + reach) / size, 1.0F)));
+    }
+
+    private static float getWindAngleForWeather(WeatherObject wo, double posX, double posY, double posZ) {
+        float yaw = (-((float) Maths.fastATan2(wo.posGround.posX - posX, wo.posGround.posZ - posZ)) * 180.0F / (float) Math.PI) + 360.0F;
+        return yaw % 360.0F;
+    }
+
     public float getWindSpeed(Vec3 pos) {
         if (pos == null) return manager.windManager.windSpeed;
 
         WeatherObject wo = getWeatherObject(pos);
 
-        if (wo != null) {
-            float size = (wo.size * 0.90F);
-            return Math.max(manager.windManager.windSpeed, (float) ((wo instanceof SandstormObject ? 7.5F : ((StormObject) wo).windSpeed) * Math.min((size - wo.pos.distanceSq(pos) + (wo instanceof SandstormObject ? size : ((StormObject) wo).funnelSize)) / size, 1.0F)));
-        } else
+        if (wo != null)
+            return getWindSpeedForWeather(wo, manager.windManager.windSpeed, pos.posX, pos.posY, pos.posZ);
+        else
             return manager.windManager.windSpeed;
     }
 
@@ -274,20 +416,47 @@ public class WindManager {
         if (pos == null) return manager.windManager.windAngle;
 
         WeatherObject wo = getWeatherObject(pos);
-        if (wo != null) {
-            float yaw = (-((float) Maths.fastATan2(wo.posGround.posX - pos.posX, wo.posGround.posZ - pos.posZ)) * 180.0F / (float) Math.PI) + 360.0F;
-            return yaw % 360.0F;
-        } else
+        if (wo != null)
+            return getWindAngleForWeather(wo, pos.posX, pos.posY, pos.posZ);
+        else
             return manager.windManager.windAngle;
     }
 
     public Vec3 getWindForce() {
-        float windX = (float) -Maths.fastSin(Math.toRadians(windAngle)) * windSpeed;
-        float windZ = (float) Maths.fastCos(Math.toRadians(windAngle)) * windSpeed;
+        float windX = getWindX(windAngle, windSpeed);
+        float windZ = getWindZ(windAngle, windSpeed);
         return new Vec3(windX, 0, windZ);
     }
 
+    private WeatherObject findWeatherObject(double posX, double posY, double posZ) {
+        if (!manager.hasWeatherSystems()) {
+            if (!cache.isEmpty())
+                cache.clear();
+            return null;
+        }
+
+        for (Entry<Vec3, WeatherObject> entry : cache.entrySet()) {
+            Vec3 key = entry.getKey();
+            double deltaX = posX - key.posX;
+            double deltaY = posY - key.posY;
+            double deltaZ = posZ - key.posZ;
+            if (Math.sqrt(deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ) < 300.0D)
+                return entry.getValue();
+        }
+
+        Vec3 pos = new Vec3(posX, posY, posZ);
+        WeatherObject wo = manager.getClosestWeather(pos, ConfigStorm.max_storm_size + 50.0D, 0, Integer.MAX_VALUE, Type.CLOUD);
+        cache.put(pos, wo);
+        return wo;
+    }
+
     private WeatherObject getWeatherObject(Vec3 pos) {
+        if (!manager.hasWeatherSystems()) {
+            if (!cache.isEmpty())
+                cache.clear();
+            return null;
+        }
+
         for (Entry<Vec3, WeatherObject> entry : cache.entrySet()) {
             if (pos.distanceSq(entry.getKey()) < 300.0D)
                 return entry.getValue();
