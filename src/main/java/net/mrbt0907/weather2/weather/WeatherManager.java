@@ -51,6 +51,10 @@ public class WeatherManager {
         windManager = new WindManager(this);
     }
 
+    public boolean hasWeatherSystems() {
+        return !systems.isEmpty();
+    }
+
     public void reset(boolean fullReset) {
 
         fronts.forEach((uuid, front) -> front.reset());
@@ -192,9 +196,7 @@ public class WeatherManager {
     }
 
     public boolean hasDownfall() {
-        List<WeatherObject> systems = getWeatherObjects();
-
-        for (WeatherObject system : systems)
+        for (WeatherObject system : systems.values())
             if (system instanceof IWeatherRain && ((IWeatherRain) system).hasDownfall())
                 return true;
         return false;
@@ -206,9 +208,7 @@ public class WeatherManager {
 
 
     public boolean hasDownfall(Vec3 pos) {
-        List<WeatherObject> systems = getWeatherObjects();
-
-        for (WeatherObject system : systems)
+        for (WeatherObject system : systems.values())
             if (system instanceof IWeatherRain && ((IWeatherRain) system).hasDownfall(pos))
                 return true;
 
@@ -220,12 +220,34 @@ public class WeatherManager {
     }
 
     public WeatherObject getClosestWeather(Vec3 pos, double distance, int minStage, int maxStage, WeatherEnum.Type... excludedTypes) {
-        Map<WeatherObject, Integer> list = getWeatherSystems(pos, distance, minStage, maxStage, excludedTypes);
         WeatherObject result = null;
         double dist = Double.MAX_VALUE, curDist;
 
-        for (WeatherObject weather : list.keySet()) {
+        for (WeatherObject weather : systems.values()) {
+            boolean excluded = false;
+
+            for (WeatherEnum.Type type : excludedTypes) {
+                if (weather.type.equals(type)) {
+                    excluded = true;
+                    break;
+                }
+            }
+
+            if (excluded)
+                continue;
+
             curDist = weather.pos.distanceSq(pos) - weather.size;
+
+            if (!(curDist < distance))
+                continue;
+
+            int stage = 0;
+            if (weather instanceof IWeatherStaged)
+                stage = weather.getStage();
+
+            if (stage < minStage || stage > maxStage)
+                continue;
+
             if (curDist < dist) {
                 dist = curDist;
                 result = weather;
@@ -263,9 +285,8 @@ public class WeatherManager {
         boolean truth;
         int stage;
         Map<WeatherObject, Integer> list = new HashMap<WeatherObject, Integer>();
-        List<WeatherObject> curList = new ArrayList<WeatherObject>(systems.values());
 
-        for (WeatherObject weather : curList) {
+        for (WeatherObject weather : systems.values()) {
             truth = true;
             stage = 0;
 
@@ -293,10 +314,7 @@ public class WeatherManager {
         SandstormObject closestStorm = null;
         double closestDist = 9999999;
 
-        List<WeatherObject> listStorms = getWeatherObjects();
-
-        for (int i = 0; i < listStorms.size(); i++) {
-            WeatherObject wo = listStorms.get(i);
+        for (WeatherObject wo : systems.values()) {
             if (wo instanceof SandstormObject) {
                 SandstormObject storm = (SandstormObject) wo;
                 if (storm == null || storm.isDead) continue;
@@ -318,10 +336,7 @@ public class WeatherManager {
         double closestDist = 9999999;
         double mostIntense = 0;
 
-        List<WeatherObject> listStorms = getWeatherObjects();
-
-        for (int i = 0; i < listStorms.size(); i++) {
-            WeatherObject wo = listStorms.get(i);
+        for (WeatherObject wo : systems.values()) {
             if (wo instanceof SandstormObject) {
                 SandstormObject sandstorm = (SandstormObject) wo;
                 if (sandstorm == null || sandstorm.isDead) continue;
@@ -354,10 +369,9 @@ public class WeatherManager {
     }
 
     public List<SandstormObject> getSandstormsAround(Vec3 parPos, double maxDist) {
-        List<WeatherObject> systems = getWeatherObjects();
         List<SandstormObject> sandstorms = new ArrayList<SandstormObject>();
 
-        for (WeatherObject system : systems)
+        for (WeatherObject system : systems.values())
             if (system instanceof SandstormObject) {
                 SandstormObject storm = (SandstormObject) system;
                 if (!storm.isDead && storm.pos.distanceSq(parPos) <= maxDist)

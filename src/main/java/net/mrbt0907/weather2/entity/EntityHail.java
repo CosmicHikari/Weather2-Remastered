@@ -28,8 +28,6 @@ import net.mrbt0907.weather2.util.HailBlockFilter;
 import net.mrbt0907.weather2.util.Maths;
 
 import javax.annotation.Nonnull;
-import java.util.Optional;
-
 public class EntityHail extends Entity implements IWindHandler, IEntityAdditionalSpawnData {
     protected static final BlockState AIR = Blocks.AIR.defaultBlockState();
     protected static final BlockState ICE = Blocks.ICE.defaultBlockState();
@@ -120,12 +118,12 @@ public class EntityHail extends Entity implements IWindHandler, IEntityAdditiona
 
             double speed = Maths.speedSq(motionX, motionY, motionZ);
             if (speed > 0.2F) {
-                if (level.getGameTime() % 5L == 0L && EntityMovingBlock.loadedEntities.containsKey(level.dimension()))
+                if (level.getGameTime() % 5L == 0L && EntityMovingBlock.loadedEntities.containsKey(level.dimension())) {
+                    float bbWidth = this.getBbWidth();
                     for (Entity entity : EntityMovingBlock.loadedEntities.get(level.dimension())) {
-                        AxisAlignedBB expandedBox = entity.getBoundingBox().inflate(this.getBbWidth());
-                        Optional<Vector3d> hitPoint = expandedBox.clip(start_point, end_point);
-
-                        if (hitPoint.isPresent()) {
+                        if (clipHits(entity.getBoundingBox(), bbWidth,
+                                start_point.x, start_point.y, start_point.z,
+                                end_point.x, end_point.y, end_point.z)) {
                             try {
                                 entity.hurt(WeatherDamageSource.HAIL, (float) speed * getWeight());
                             } catch (Exception e) {
@@ -137,11 +135,12 @@ public class EntityHail extends Entity implements IWindHandler, IEntityAdditiona
                             return;
                         }
                     }
+                }
             }
 
             BlockRayTraceResult raytrace = level.clip(new RayTraceContext(
-                    new Vector3d(this.getX(), this.getY(), this.getZ()),
-                    new Vector3d(this.getX() + motionX * 1.3D, this.getY() + motionY * 1.3D, this.getZ() + motionZ * 1.3D),
+                    start_point,
+                    end_point,
                     RayTraceContext.BlockMode.COLLIDER,
                     RayTraceContext.FluidMode.NONE,
                     this
@@ -188,6 +187,88 @@ public class EntityHail extends Entity implements IWindHandler, IEntityAdditiona
                 }
             }
         }
+    }
+
+    private static boolean clipHits(AxisAlignedBB box, double grow,
+                                    double startX, double startY, double startZ,
+                                    double endX, double endY, double endZ) {
+        double minX = box.minX - grow;
+        double minY = box.minY - grow;
+        double minZ = box.minZ - grow;
+        double maxX = box.maxX + grow;
+        double maxY = box.maxY + grow;
+        double maxZ = box.maxZ + grow;
+
+        if (maxX < (startX < endX ? startX : endX) - 1.0E-7D || minX > (startX > endX ? startX : endX) + 1.0E-7D
+                || maxY < (startY < endY ? startY : endY) - 1.0E-7D || minY > (startY > endY ? startY : endY) + 1.0E-7D
+                || maxZ < (startZ < endZ ? startZ : endZ) - 1.0E-7D || minZ > (startZ > endZ ? startZ : endZ) + 1.0E-7D)
+            return false;
+
+        double deltaX = endX - startX;
+        double deltaY = endY - startY;
+        double deltaZ = endZ - startZ;
+        double hitT;
+        double coordA;
+        double coordB;
+
+        // X faces
+        if (deltaX > 1.0E-7D) {
+            hitT = (minX - startX) / deltaX;
+            if (0.0D < hitT && hitT < 1.0D) {
+                coordA = startY + hitT * deltaY;
+                coordB = startZ + hitT * deltaZ;
+                if (coordA > minY - 1.0E-7D && coordA < maxY + 1.0E-7D && coordB > minZ - 1.0E-7D && coordB < maxZ + 1.0E-7D)
+                    return true;
+            }
+        } else if (deltaX < -1.0E-7D) {
+            hitT = (maxX - startX) / deltaX;
+            if (0.0D < hitT && hitT < 1.0D) {
+                coordA = startY + hitT * deltaY;
+                coordB = startZ + hitT * deltaZ;
+                if (coordA > minY - 1.0E-7D && coordA < maxY + 1.0E-7D && coordB > minZ - 1.0E-7D && coordB < maxZ + 1.0E-7D)
+                    return true;
+            }
+        }
+
+        // Y faces
+        if (deltaY > 1.0E-7D) {
+            hitT = (minY - startY) / deltaY;
+            if (0.0D < hitT && hitT < 1.0D) {
+                coordA = startX + hitT * deltaX;
+                coordB = startZ + hitT * deltaZ;
+                if (coordA > minX - 1.0E-7D && coordA < maxX + 1.0E-7D && coordB > minZ - 1.0E-7D && coordB < maxZ + 1.0E-7D)
+                    return true;
+            }
+        } else if (deltaY < -1.0E-7D) {
+            hitT = (maxY - startY) / deltaY;
+            if (0.0D < hitT && hitT < 1.0D) {
+                coordA = startX + hitT * deltaX;
+                coordB = startZ + hitT * deltaZ;
+                if (coordA > minX - 1.0E-7D && coordA < maxX + 1.0E-7D && coordB > minZ - 1.0E-7D && coordB < maxZ + 1.0E-7D)
+                    return true;
+            }
+        }
+
+        // Z faces
+        if (deltaZ > 1.0E-7D) {
+            hitT = (minZ - startZ) / deltaZ;
+            if (0.0D < hitT && hitT < 1.0D) {
+                coordA = startX + hitT * deltaX;
+                coordB = startY + hitT * deltaY;
+                if (coordA > minX - 1.0E-7D && coordA < maxX + 1.0E-7D && coordB > minY - 1.0E-7D && coordB < maxY + 1.0E-7D)
+                    return true;
+            }
+        } else if (deltaZ < -1.0E-7D) {
+            hitT = (maxZ - startZ) / deltaZ;
+            if (0.0D < hitT && hitT < 1.0D) {
+                coordA = startX + hitT * deltaX;
+                coordB = startY + hitT * deltaY;
+                if (coordA > minX - 1.0E-7D && coordA < maxX + 1.0E-7D && coordB > minY - 1.0E-7D && coordB < maxY + 1.0E-7D)
+                    return true;
+            }
+        }
+
+        return false;
     }
 
     @Override

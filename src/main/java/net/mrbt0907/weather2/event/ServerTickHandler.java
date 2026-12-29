@@ -12,6 +12,7 @@ import net.mrbt0907.configex.ConfigManager;
 import net.mrbt0907.weather2.Weather2;
 import net.mrbt0907.weather2.config.ConfigMisc;
 import net.mrbt0907.weather2.config.EZConfigParser;
+import net.mrbt0907.weather2.entity.EntityHail;
 import net.mrbt0907.weather2.entity.EntityMovingBlock;
 import net.mrbt0907.weather2.network.packets.PacketEZGUI;
 import net.mrbt0907.weather2.weather.WeatherManagerServer;
@@ -20,11 +21,18 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 public class ServerTickHandler {
     public static Map<RegistryKey<World>, WeatherManagerServer> dimensionSystems = new HashMap<>();
     public static World lastWorld;
     public static CompoundNBT worldNBT = new CompoundNBT();
+    private static final List<Predicate<ServerWorld>> extraSnapshotConditions = new ArrayList<>();
+
+    public static void registerEntitySnapshotCondition(Predicate<ServerWorld> condition) {
+        if (condition != null && !extraSnapshotConditions.contains(condition))
+            extraSnapshotConditions.add(condition);
+    }
 
     public static void onTickInGame() {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
@@ -43,12 +51,12 @@ public class ServerTickHandler {
         Iterable<ServerWorld> worlds = server.getAllLevels();
         List<RegistryKey<World>> removedManagers = new ArrayList<>();
 
+        updateEntitySnapshots(worlds);
+
         for (ServerWorld dim : worlds) {
             RegistryKey<World> dimension = dim.dimension();
             ResourceLocation dimLocation = dimension.location();
             String dimFullPath = dimLocation.toString();
-
-            EntityMovingBlock.updateEntities(dim);
 
             if (!ServerTickHandler.dimensionSystems.containsKey(dimension)) {
                 if (EZConfigParser.isWeatherEnabled(dimFullPath)) {
@@ -82,12 +90,38 @@ public class ServerTickHandler {
                 Weather2.debug("detected Aesthetic_Only_Mode on, setting overcast mode on");
                 EZConfigParser.setOvercastModeServerSide(ConfigMisc.overcast_mode);
                 ConfigManager.save();
-                ServerTickHandler.syncServerConfigToClient();
+                if (server.getPlayerCount() > 0)
+                    ServerTickHandler.syncServerConfigToClient();
             }
         }
 
-        if (world != null && world.getGameTime() % 200 == 0)
+        if (world != null && world.getGameTime() % 200 == 0 && server.getPlayerCount() > 0)
             ServerTickHandler.syncServerConfigToClient();
+    }
+
+    private static void updateEntitySnapshots(Iterable<ServerWorld> worlds) {
+        for (ServerWorld dim : worlds) {
+            if (needsEntitySnapshot(dim))
+                EntityMovingBlock.updateEntities(dim);
+        }
+    }
+
+    private static boolean needsEntitySnapshot(ServerWorld dim) {
+        WeatherManagerServer wm = ServerTickHandler.dimensionSystems.get(dim.dimension());
+        if (wm != null && wm.hasWeatherSystems())
+            return true;
+
+        for (net.minecraft.entity.Entity entity : dim.getAllEntities()) {
+            if (entity instanceof EntityMovingBlock || entity instanceof EntityHail)
+                return true;
+        }
+
+        for (int i = 0; i < extraSnapshotConditions.size(); i++) {
+            if (extraSnapshotConditions.get(i).test(dim))
+                return true;
+        }
+
+        return false;
     }
 
     public static void addWeatherSystem(ServerWorld world) {
