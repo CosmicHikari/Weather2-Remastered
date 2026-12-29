@@ -269,9 +269,11 @@ public class FieldInstance {
         if (hasConfigValue())
             ConfigModEX.fatal(new IllegalArgumentException("Config value was already set"));
         this.configPath = StringUtils.parseID(this.config.getName()) + "." + displayName;
-        config.set(configPath, defaultValue);
-        if (comment != null)
-            config.setComment(configPath, comment);
+        if (!config.contains(configPath)) {
+            config.set(configPath, defaultValue);
+            if (comment != null)
+                config.setComment(configPath, comment);
+        }
         return this;
     }
 
