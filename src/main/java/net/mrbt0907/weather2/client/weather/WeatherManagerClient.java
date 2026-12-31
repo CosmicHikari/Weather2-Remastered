@@ -102,6 +102,11 @@ public class WeatherManagerClient extends WeatherManager
 			{
 				NBTTagCompound nbt = mainNBT.getCompoundTag("weatherObject");
 				FrontObject front = getFront(nbt.getUniqueId("frontUUID"));
+				if (front == null)
+				{
+					Weather2.debug("Skipping weather object create before its front is synced");
+					break;
+				}
 				UUID uuid = nbt.getUniqueId("ID");
 				
 				Type weatherObjectType = Type.get(nbt.getInteger("weatherType"));
