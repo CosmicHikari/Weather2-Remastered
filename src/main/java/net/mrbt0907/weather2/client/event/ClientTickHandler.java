@@ -1,6 +1,7 @@
 package net.mrbt0907.weather2.client.event;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 
 import extendedrenderer.ExtendedRenderer;
@@ -33,6 +34,7 @@ public class ClientTickHandler
 	public static World lastWorld;
 	public static WeatherManagerClient weatherManager;
 	public static FoliageEnhancerShader foliageEnhancer;
+ 	private static boolean sceneEnhancerStarted = false;
 
 	public boolean hasOpenedConfig = false;
 	public GuiButton configButton;
@@ -48,7 +50,11 @@ public class ClientTickHandler
 	public ClientTickHandler()
 	{
 		//this constructor gets called multiple times when created from proxy, this prevents multiple inits
-		new Thread(NewSceneEnhancer.instance(), "Weather2 New Scene Enhancer").start();
+		if (!sceneEnhancerStarted)
+		{
+			sceneEnhancerStarted = true;
+			new Thread(NewSceneEnhancer.instance(), "Weather2 New Scene Enhancer").start();
+		}
 		
 		if (foliageEnhancer == null)
 		{
@@ -187,8 +193,32 @@ public class ClientTickHandler
     public static void resetClientWeather() {
 		if (weatherManager != null) {
 			Weather2.debug("Weather2: Detected old WeatherManagerClient with unloaded world, clearing its data");
+			NewSceneEnhancer.instance().reset();
+			clearWeatherParticles();
 			weatherManager.reset(true);
 			weatherManager = null;
+		}
+		else
+		{
+			NewSceneEnhancer.instance().reset();
+		}
+	}
+
+	private static void clearWeatherParticles()
+	{
+		Minecraft mc = Minecraft.getMinecraft();
+		if (mc.effectRenderer != null)
+		{
+			mc.effectRenderer.clearEffects(mc.world);
+		}
+		if (ExtendedRenderer.rotEffRenderer != null)
+		{
+			try
+			{
+				Method clearMethod = ExtendedRenderer.rotEffRenderer.getClass().getMethod("clearEffects", World.class);
+				clearMethod.invoke(ExtendedRenderer.rotEffRenderer, mc.world);
+			}
+			catch (Exception ignored) {}
 		}
 	}
 	
@@ -212,7 +242,14 @@ public class ClientTickHandler
 		if (weatherManager != null)
 		{
 			Weather2.debug("Weather2: Detected old WeatherManagerClient with active world, clearing its data");
+			NewSceneEnhancer.instance().reset();
+			clearWeatherParticles();
 			weatherManager.reset(true);
+		}
+		else
+		{
+			NewSceneEnhancer.instance().reset();
+			clearWeatherParticles();
 		}
 
 		Weather2.debug("Weather2: Initializing WeatherManagerClient for client world and requesting full sync");

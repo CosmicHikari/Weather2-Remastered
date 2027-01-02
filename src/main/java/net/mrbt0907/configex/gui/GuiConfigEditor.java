@@ -142,7 +142,8 @@ public class GuiConfigEditor extends GuiScreen
 			if (par2 == 1)
 			{
 				if (mc.player != null)
-					mc.player.sendMessage(new TextComponentTranslation("config.gui." + (changed ? "save" : "nosave")));
+					mc.player.sendMessage(new TextComponentTranslation("config.gui.nosave"));
+				changed = false;
 				this.mc.displayGuiScreen(null);
 				if (mc.currentScreen == null)
 					mc.setIngameFocus();
@@ -196,6 +197,7 @@ public class GuiConfigEditor extends GuiScreen
 		{
 			if (mc.player != null && changed)
 				mc.player.sendMessage(new TextComponentTranslation("config.gui.save"));
+			changed = false;
 			mc.displayGuiScreen(null);
 			mc.setIngameFocus();
 		}
@@ -216,6 +218,14 @@ public class GuiConfigEditor extends GuiScreen
 			if (option.textField.hasChanged)
 			{
 				changed = true;
+				nbtField = new NBTTagCompound();
+				nbtField.setString("value", option.textField.text);
+				tags.get(option.categoryName).setTag(option.registryName, nbtField);
+			}
+			if (option.textField.hasChanged)
+			{
+				changed = true;
+				option.textField.hasChanged = false;
 				nbtField = new NBTTagCompound();
 				nbtField.setString("value", option.textField.text);
 				tags.get(option.categoryName).setTag(option.registryName, nbtField);

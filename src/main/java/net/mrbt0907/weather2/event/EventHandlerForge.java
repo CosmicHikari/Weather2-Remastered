@@ -11,6 +11,7 @@ import net.minecraftforge.client.event.EntityViewRenderEvent.FogColors;
 import net.minecraftforge.client.event.EntityViewRenderEvent.RenderFogEvent;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
+import net.minecraftforge.event.world.ChunkEvent.Unload;
 import net.minecraftforge.event.world.WorldEvent.Save;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
@@ -30,9 +31,11 @@ import net.mrbt0907.weather2.config.ConfigClient;
 import net.mrbt0907.weather2.config.ConfigFoliage;
 import net.mrbt0907.weather2.config.ConfigMisc;
 import net.mrbt0907.weather2.config.ConfigStorm;
+import net.mrbt0907.weather2.entity.EntityMovingBlock;
 import net.mrbt0907.weather2.entity.AI.EntityAITakeCover;
 import net.mrbt0907.weather2.registry.ParticleRegistry;
 import net.mrbt0907.weather2.util.WeatherUtilEntity;
+import net.mrbt0907.weather2.weather.WeatherManagerServer;
 import net.mrbt0907.weather2.weather.WindManager;
 
 public class EventHandlerForge
@@ -512,20 +515,36 @@ public class EventHandlerForge
 	@SubscribeEvent
 	public void worldSave(Save event)
 	{
-		Weather2.writeOutData(false);
+		if (!event.getWorld().isRemote)
+		{
+			WeatherManagerServer wm = ServerTickHandler.getWeatherSystemForDim(event.getWorld().provider.getDimension());
+			if (wm != null)
+			{
+				wm.writeToFile();
+			}
+		}
+	}
+
+	@SubscribeEvent
+	public void worldUnload(Unload event) {
+		if(!event.getWorld().isRemote) {
+			EntityMovingBlock.removeEntities(event.getWorld().provider.getDimension());
+		}
 	}
 	
-	@SubscribeEvent
-	@SideOnly(Side.CLIENT)
-    public void worldRender(RenderWorldLastEvent event)
-    {
-		if (ConfigMisc.toaster_pc_mode) return;
+		@SubscribeEvent
+		@SideOnly(Side.CLIENT)
+		public void worldRender(RenderWorldLastEvent event)
+		{
+			if (ConfigMisc.toaster_pc_mode) return;
+			ClientTickHandler.checkClientWeather();
+			if(ClientTickHandler.weatherManager != null) {
+				ClientTickHandler.weatherManager.tickRender(event.getPartialTicks());
+			}
 
-		ClientTickHandler.checkClientWeather();
-		ClientTickHandler.weatherManager.tickRender(event.getPartialTicks());
+			FoliageRenderer.radialRange = ConfigFoliage.shader_range;
+		}
 
-		FoliageRenderer.radialRange = ConfigFoliage.shader_range;
-    }
 	
 	@SubscribeEvent
 	@SideOnly(Side.CLIENT)
@@ -645,8 +664,11 @@ public class EventHandlerForge
 		{
 			if (WeatherUtilData.isWindAffected(ent))
 			{
-				WindManager windMan = ServerTickHandler.getWeatherSystemForDim(ent.world.provider.getDimension()).windManager;
-				windMan.getEntityWindVectors(ent, 1F / 20F, 0.5F);
+				WeatherManagerServer wm = ServerTickHandler.getWeatherSystemForDim(ent.world.provider.getDimension());
+				if(wm != null && wm.windManager != null)
+				{
+					wm.windManager.getEntityWindVectors(ent, 1F / 20F, 0.5F);
+				}
 			}
 		}
 	}

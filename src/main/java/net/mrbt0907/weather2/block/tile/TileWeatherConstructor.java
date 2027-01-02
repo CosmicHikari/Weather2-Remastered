@@ -62,6 +62,9 @@ public class TileWeatherConstructor extends TileEntity implements ITickable
 	{
 		if (lastTickStormObject != null)
 			System.out.println(stage);
+			if(lastTickStormObject == null) {
+				return;
+			}
 			switch(stage)
 			{
 				case 1:
@@ -129,6 +132,9 @@ public class TileWeatherConstructor extends TileEntity implements ITickable
 				if (manager != null)
 				{
 					StormObject so  = manager.getGlobalFront().createStorm(getPos().getX(), getPos().getZ(), 1, null);
+					if(so == null) {
+						return;
+					}
 					so.isNatural = false;
 					so.canProgress = false;
 					so.overrideMotion = true;

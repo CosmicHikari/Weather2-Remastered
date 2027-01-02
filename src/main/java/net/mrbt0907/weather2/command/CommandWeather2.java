@@ -16,6 +16,7 @@ import net.minecraft.item.Item;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.text.translation.I18n;
 import net.minecraft.world.World;
 import net.mrbt0907.configex.ConfigManager;
 import net.mrbt0907.weather2.Weather2;
@@ -47,10 +48,11 @@ public class CommandWeather2 extends CommandBase
 		return ConfigMisc.command_weather2;
 	}
 
+	@SuppressWarnings("deprecation")
 	@Override
 	public String getUsage(ICommandSender sender)
 	{
-		return "command.storm.usage";
+		return I18n.translateToLocalFormatted("command.storm.usage", getName());
 	}
 	
 	@Override
@@ -138,6 +140,11 @@ public class CommandWeather2 extends CommandBase
 			switch(args[0].toLowerCase())
 			{
 				case "config":
+					if (!hasPermission(sender, 4))
+					{
+						say(sender, "nopermission");
+						break;
+					}
 					if (size > 1)
 						switch (args[1].toLowerCase())
 						{
@@ -261,16 +268,16 @@ public class CommandWeather2 extends CommandBase
 												say(sender, "config.refresh.sceneenhancer.fail");
 											break;
 										default:
-											say(sender, "config.refresh.usage");
+											say(sender, "config.refresh.usage", getName());
 									}
 								else
-									say(sender, "config.refresh.usage");
+									say(sender, "config.refresh.usage", getName());
 								break;
 							default:
-								say(sender, "config.usage");
+								say(sender, "config.usage", getName());
 						}
 					else
-						say(sender, "config.usage");
+						say(sender, "config.usage", getName());
 					break;
 				case "create":
 					if (!hasPermission(sender, 4))
@@ -569,10 +576,10 @@ public class CommandWeather2 extends CommandBase
 							}
 						}
 						else
-							say(sender, "create.usage");
+							say(sender, "create.usage", getName());
 					}
 					else
-						say(sender, "create.usage");
+						say(sender, "create.usage", getName());
 					break;
 				case "kill":
 					if (size > 1)
@@ -615,10 +622,10 @@ public class CommandWeather2 extends CommandBase
 									say(sender, "kill.particles.fail");
 								break;
 							default:
-								say(sender, "kill.usage");
+								say(sender, "kill.usage", getName());
 						}
 					else
-						say(sender, "kill.usage");
+						say(sender, "kill.usage", getName());
 					break;
 				case "view":
 					if (size > 1)
@@ -666,24 +673,24 @@ public class CommandWeather2 extends CommandBase
 										say(sender, "test.class.success", line);
 								}
 								else
-									say(sender, "test.class.usage");
+									say(sender, "test.class.usage", getName());
 								break;
 							}
 							default:
-								say(sender, "test.usage");
+								say(sender, "test.usage", getName());
 						}
 					else
-						say(sender, "test.usage");	
+						say(sender, "test.usage", getName());	
 					break;
 				case "reloadshaders":
 					if (sender instanceof EntityPlayerMP)
 						PacketShader.refreshShaders((EntityPlayerMP) sender);	
 					break;
 				default:
-					say(sender, "usage");
+					say(sender, "usage", getName());
 			}
 		else
-			say(sender, "usage");
+			say(sender, "usage", getName());
 	}
 	
 	public static BlockPos parseBlockPos2(ICommandSender sender, String[] args, int startIndex, boolean centerBlock) throws NumberInvalidException

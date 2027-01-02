@@ -51,20 +51,35 @@ public class TileEntityTSirenManual extends TileEntity implements ITickable
     @SideOnly(Side.CLIENT)
     public void tickClient()
     {
-    	if (sound == null || sound.isDonePlaying() || !Minecraft.getMinecraft().getSoundHandler().isSoundPlaying(sound))
-        	sound = SoundHandler.playMovingSound(getPos(), SoundRegistry.siren, SoundCategory.RECORDS, 2, ConfigVolume.sirens, 1.0F, 356.0D);
+        if (sound == null || sound.isDonePlaying() || !SoundHandler.contains(SoundRegistry.siren, 2))
+            sound = SoundHandler.playMovingSound(getPos(), SoundRegistry.siren, SoundCategory.RECORDS, 2, ConfigVolume.sirens, 1.0F, 356.0D);
+            if(sound != null) sound.setRepeat(true);
     }
     
-    private void tickAlert()
+    private void tickAlert() {
+		if(!world.isRemote && world.getTotalWorldTime() % 5L == 0L) {
+			double rangeSq = 64.0D * 64.0D;
+			List<Entity> entities = new ArrayList<Entity>(world.loadedEntityList);
+			for (Entity entity : entities) {
+                if(entity instanceof EntityLiving && entity.getDistanceSq(pos) < rangeSq) {
+                    ((EntityLiving)entity).tasks.taskEntries.forEach(task -> {
+						if (task.action instanceof EntityAITakeCover) {
+                            ((EntityAITakeCover)task.action).alert(EntityAITakeCover.ALERT_DURATION);
+                        }
+					});
+                }	
+            }
+		}
+	}
+    
+    @Override
+    public void invalidate()
     {
-        if (!world.isRemote && world.getTotalWorldTime() % 5L == 0L)
+        super.invalidate();
+        if (world != null && world.isRemote && sound != null)
         {
-            List<Entity> entities = new ArrayList<Entity>(world.loadedEntityList);
-            for (Entity entity : entities)
-            	if (entity instanceof EntityLiving && entity.getDistanceSq(pos) < 120.0D)
-                	((EntityLiving)entity).tasks.taskEntries.forEach(task -> {
-                		if (task.action instanceof EntityAITakeCover) ((EntityAITakeCover)task.action).isAlert = true;
-                	});
+            sound.setDone();
+            sound = null;
         }
     }
     

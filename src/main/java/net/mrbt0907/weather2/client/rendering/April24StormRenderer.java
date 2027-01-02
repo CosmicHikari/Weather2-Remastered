@@ -290,7 +290,7 @@ public class April24StormRenderer extends AbstractWeatherRenderer
 		
 		if (april == null)
 		{
-			if (storm.stage > Stage.SEVERE.getStage())
+			if (storm.stage > Stage.SEVERE.getStage() && WeatherUtil.isAprilFoolsDay())
 			{
 			double posY = storm.pos.posY;
 			posY = posY - storm.pos_funnel_base.posY;

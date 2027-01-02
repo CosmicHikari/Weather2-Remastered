@@ -68,7 +68,7 @@ public class GuiWeather extends WeatherUtilGui
 			switch(item.getType())
 			{
 				case 1:
-					drawString(mc.fontRenderer, String.format("Temperature: %.2fï¿½F,  %.02fï¿½C", WeatherUtil.toFahrenheit(WeatherUtil.getTemperature((World) mc.world, bPos)), WeatherUtil.toCelsius(WeatherUtil.getTemperature((World) mc.world, bPos))), 0, 2, 0xFFFFFFFF);
+					drawString(mc.fontRenderer, String.format("Temperature: %.2f\u00B0F,  %.02f\u00B0C", WeatherUtil.toFahrenheit(WeatherUtil.getTemperature((World) mc.world, bPos)), WeatherUtil.toCelsius(WeatherUtil.getTemperature((World) mc.world, bPos))), 0, 2, 0xFFFFFFFF);
 					break;
 				case 2:
 						drawString(mc.fontRenderer, String.format("Humidity: %.02f%%", (WeatherUtil.getHumidity((World) mc.world, bPos) * 100.0F)), 0, 2, 0xFFFFFFFF);

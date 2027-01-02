@@ -173,6 +173,7 @@ public class FrontObject implements IWeatherDetectable
 							{
 								weather.front = this;
 								front.systems.remove(weather.getUUID());
+								systems.put(weather.getUUID(), weather);
 							}
 							
 							front.isDead = true;
@@ -206,16 +207,22 @@ public class FrontObject implements IWeatherDetectable
 				{
 				case "alwaysprogress":
 					storm.alwaysProgresses = flag.getValue();
-				case "neverDissipate":
+					break;
+				case "neverdissipate":
 					storm.neverDissipate = flag.getValue();
-				case "isFirenado":
+					break;
+				case "isfirenado":
 					storm.isFirenado = flag.getValue();
-				case "shouldConvert":
+					break;
+				case "shouldconvert":
 					storm.shouldConvert = flag.getValue();
-				case "isViolent":
+					break;
+				case "isviolent":
 					storm.isViolent = flag.getValue();
-				case "shouldBuildHumidity":
+					break;
+				case "shouldbuildhumidity":
 					storm.shouldBuildHumidity = flag.getValue();
+					break;
 				}
 			}
 		addWeatherObject(storm);

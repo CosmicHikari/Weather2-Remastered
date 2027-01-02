@@ -174,9 +174,10 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 		isSpout = nbt.getBoolean("attrib_waterSpout");
 		currentTopYBlock = nbt.getInteger("currentTopYBlock");
 		temperature = nbt.getFloat("levelTemperature");
-		rain = nbt.getInteger("levelWater");
-		hail = nbt.getInteger("hail");
-		hailRate = nbt.getInteger("hailRate");
+		rain = nbt.getFloat("levelWater");
+		if(Float.isNaN(rain)) rain = 0.0F;
+		hail = nbt.getFloat("hail");
+		hailRate = nbt.getFloat("hailRate");
 		layer = nbt.getInteger("layer");
 		stageMax = nbt.getInteger("levelStormIntensityMax");
 		intensity = nbt.getFloat("levelCurStagesIntensity");
@@ -241,9 +242,19 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 	public void tick()
 	{
 		super.tick();
+		if(world != null) {
+			BlockPos checkPos = new BlockPos(pos.posX, 0, pos.posZ);
+			if(world.isBlockLoaded(checkPos)) {
+				int topY = WeatherUtilBlock.getPrecipitationHeightSafe(world, checkPos).getY();
+				if(topY > 0) {
+					currentTopYBlock = topY;
+				}
+			}
+		}
+		
 		//adjust posGround to be pos with the ground Y pos for convinient usage
 		posGround = new Vec3(pos.posX, pos.posY, pos.posZ);
-		posGround.posY = currentTopYBlock;
+		posGround.posY = currentTopYBlock > 0 ? currentTopYBlock : Math.max(1, world != null ? world.getSeaLevel() : 63);
 		if (manager.getWorld().isRemote)
 		{
 			if (!WeatherUtil.isPaused())
@@ -964,7 +975,7 @@ public class StormObject extends WeatherObject implements IWeatherRain, IWeather
 		for (; center_direction >= 180F; center_direction -= 360F);
 
 		double disty = Maths.clamp(pos.posY - dy, 0, pos.posY);
-		double dist = Maths.distanceSq(dx, dz, pos.posX, pos.posZ);
+		double dist = Math.sqrt(dx * dx + dz * dz);
 		
 		double pull_direction = (10D / weight) * ((Math.abs((maxHeight - disty)) / maxHeight));
 		float lift_force = 0.0F;

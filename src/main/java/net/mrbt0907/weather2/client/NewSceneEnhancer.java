@@ -41,6 +41,7 @@ import net.mrbt0907.weather2.api.weather.WeatherEnum.Type;
 import net.mrbt0907.weather2.client.entity.particle.EntityWaterfallFX;
 import net.mrbt0907.weather2.client.event.ClientTickHandler;
 import net.mrbt0907.weather2.client.foliage.FoliageEnhancerShader;
+import net.mrbt0907.weather2.client.sound.MovingSoundEX;
 import net.mrbt0907.weather2.client.sound.SoundHandler;
 import net.mrbt0907.weather2.client.weather.WeatherManagerClient;
 import net.mrbt0907.weather2.config.ConfigMisc;
@@ -232,17 +233,16 @@ public class NewSceneEnhancer implements Runnable
 	        int posX = (int) MC.player.posX, posY = (int) MC.player.posY, posZ = (int) MC.player.posZ;
 	        int meta;
 	        List<BlockSESnapshot> snapshots = new ArrayList<>();
-
-	        if (ConfigClient.enable_falling_leaves || ConfigClient.enable_waterfall_splash || ConfigClient.enable_fire_particle)
-	        {
+	        if (ConfigClient.enable_falling_leaves || ConfigClient.enable_waterfall_splash || ConfigClient.enable_fire_particle) 
+			{
 	            for (int x = posX - areaWidth; x < posX + areaWidth; x++) {
 	                for (int y = posY - areaHeight; y < posY + areaHeight; y++) {
 	                    for (int z = posZ - areaWidth; z < posZ + areaWidth; z++) {
 	                        pos.setPos(x, y, z);
 	                        state = getBlockState(pos.getX(), pos.getY(), pos.getZ());
+	                        if(state == null) continue;
 	                        block = state.getBlock();
-	                        if (block.equals(Blocks.AIR)) continue;
-
+							if (block.equals(Blocks.AIR)) continue;
 	                        BlockPos neighborImmutable = getRandomNeighbor(pos);
 	                        boolean hasNeighbor = false;
 	                        if (neighborImmutable != null) {
@@ -252,19 +252,14 @@ public class NewSceneEnhancer implements Runnable
 
 	                        material = state.getMaterial();
 	                        meta = block.getMetaFromState(state);
-
-	                        if (ConfigClient.enable_falling_leaves &&
-	                            (material.equals(Material.LEAVES) || material.equals(Material.VINE) || material.equals(Material.PLANTS))
-	                            && hasNeighbor) {
+							if (ConfigClient.enable_falling_leaves && (material.equals(Material.LEAVES) || material.equals(Material.VINE) || material.equals(Material.PLANTS)) && hasNeighbor) {
 	                            snapshots.add(new BlockSESnapshot(state, pos.toImmutable(), neighborPos.toImmutable(), 0));
 	                        } else if (ConfigClient.enable_waterfall_splash && material.equals(Material.WATER)) {
 	                            if ((meta & 8) != 0) {
 	                                IBlockState state2 = getBlockState(x, y - 1, z);
 	                                IBlockState state3 = getBlockState(x, y + 10, z);
-	                                int meta2 = state2.getBlock().getMetaFromState(state2);
-
-	                                if (((state2 == null || !state2.getMaterial().equals(Material.WATER)) || (meta2 & 8) == 0) &&
-	                                    (state3 != null && state3.getMaterial() == Material.WATER)) {
+	                                int meta2 = state2 != null ? state2.getBlock().getMetaFromState(state2) : 0;
+	                                if (((state2 == null || !state2.getMaterial().equals(Material.WATER)) || (meta2 & 8) == 0) && (state3 != null && state3.getMaterial() == Material.WATER)) {
 	                                    snapshots.add(new BlockSESnapshot(state, pos.toImmutable(), null, 1));
 	                                }
 	                            }
@@ -274,11 +269,14 @@ public class NewSceneEnhancer implements Runnable
 	                    }
 	                }
 	            }
-
-	            queue.clear();
-	            queue.addAll(snapshots);
+	            synchronized(queue) {
+	                queue.clear();
+	                queue.addAll(snapshots);
+	            }
 	        } else if (!queue.isEmpty()) {
-	            queue.clear();
+	            synchronized (queue) {
+	                queue.clear();
+	            }
 	        }
 	    }
 	}
@@ -539,7 +537,10 @@ public class NewSceneEnhancer implements Runnable
 	/**Processes the cached block positions to spawn ambiance particles*/
 	protected void tickAmbiance()
 	{	
-		List<BlockSESnapshot> snapshots = new ArrayList<BlockSESnapshot>(queue);
+		List<BlockSESnapshot> snapshots;
+		synchronized(queue) {
+			snapshots = new ArrayList<BlockSESnapshot>(queue);
+		}
 		int particleCount = (int) (160.0D / Maths.clamp(ConfigClient.ambient_particle_rate, 0.0001D, 159.0D));
 		
 		for(BlockSESnapshot snapshot : snapshots)
@@ -712,6 +713,9 @@ public class NewSceneEnhancer implements Runnable
 			}
 		}
 		StormObject storm;
+		double closeDistSq = 224.0D * 224.0D;
+		double farDistSq = 1280.0D * 1280.0D;
+
 		for (int i = 0; i < size && success < 4; i++)
 		{
 			wo = weather.get(i);
@@ -720,34 +724,53 @@ public class NewSceneEnhancer implements Runnable
 				storm = (StormObject) wo;
 				if (storm.isDeadly())
 				{
+					double funnelDistSq = storm.pos_funnel_base.distanceSq(pos);
 					boolean violent = (storm.isViolent || storm.stage > Stage.TORNADO.getStage() + 2);
-					if (!violent && cachedFunnelDistance < 224.0D)
+
+					if (funnelDistSq < closeDistSq)
 					{
-						SoundHandler.playMovingSound(storm.pos_funnel_base, SoundRegistry.windFast, SoundCategory.WEATHER, 2, ConfigVolume.cyclone, storm.isViolent ? 0.7F : 0.8F, storm.funnelSize + 350.0F);
-						if (wo.type.equals(Type.TORNADO))
-							SoundHandler.playMovingSound(storm.pos_funnel_base, SoundRegistry.debris, SoundCategory.WEATHER, 2, ConfigVolume.debris, 1.0F, storm.funnelSize + 150.0F);
+						MovingSoundEX sWind = SoundHandler.playMovingSound(storm.pos_funnel_base, SoundRegistry.windFast, SoundCategory.WEATHER, 2, ConfigVolume.cyclone, storm.isViolent ? 0.7F : 0.8F, storm.funnelSize + 350.0F);
+						if (sWind != null) sWind.setRepeat(true);
+
+						if (wo.type.equals(Type.TORNADO) || storm.stage >= Stage.TORNADO.getStage())
+						{
+							MovingSoundEX sDebris = SoundHandler.playMovingSound(storm.pos_funnel_base, SoundRegistry.debris, SoundCategory.WEATHER, 2, ConfigVolume.debris, 1.0F, storm.funnelSize + 150.0F);
+							if (sDebris != null) sDebris.setRepeat(true);
+						}
 						success += 2;
 					}
-					else if (violent && cachedFunnelDistance < 1280.0D)
+					else if (violent && funnelDistSq < farDistSq)
 					{
-						SoundHandler.playMovingSound(storm.pos_funnel_base, SoundRegistry.storm, SoundCategory.WEATHER, 1, (float) Maths.clamp((ConfigVolume.cyclone * ((ConfigStorm.max_storm_size / 3) / (cachedFunnelDistance + 0.1F))), 0.05F, 1.35F), storm.isViolent ? 0.9F : 1.0F, wo.size * 2.0F);
-						success ++;
+						double funnelDist = Math.sqrt(funnelDistSq);
+						MovingSoundEX sStorm = SoundHandler.playMovingSound(storm.pos_funnel_base, SoundRegistry.storm, SoundCategory.WEATHER, 1, (float) Maths.clamp((ConfigVolume.cyclone * ((ConfigStorm.max_storm_size / 3.0D) / (funnelDist + 0.1D))), 0.05F, 1.35F), storm.isViolent ? 0.9F : 1.0F, wo.size * 2.0F);
+						if (sStorm != null) sStorm.setRepeat(true);
+						success++;
 					}
 				}
 			}
-			else if (wo instanceof SandstormObject && wo.pos.distanceSq(pos) - wo.size + 100.0D <= 0.0D)
+			else if (wo instanceof SandstormObject && wo.pos.distanceSq(pos) <= (wo.size + 100.0D) * (wo.size + 100.0D))
 			{
-				SoundHandler.playMovingSound(wo, SoundRegistry.sandstorm, SoundCategory.WEATHER, 2, ConfigVolume.cyclone, 1.0F, wo.size + 100.0F);
+				MovingSoundEX sSand = SoundHandler.playMovingSound(wo, SoundRegistry.sandstorm, SoundCategory.WEATHER, 2, ConfigVolume.cyclone, 1.0F, wo.size + 100.0F);
+				if (sSand != null) sSand.setRepeat(true);
 				success++;
 			}
 		}
+
 		if (windSpeed > 6.5F)
 		{
 			ISound sound = SoundHandler.getSound(SoundRegistry.wind, 0);
 			if (sound != null)
 				MC.getSoundHandler().stopSound(sound);
-			if (cachedFunnelDistance < 320.0D) SoundHandler.playStaticSound(SoundRegistry.windFast, SoundCategory.WEATHER, 0, (float) ConfigVolume.wind, 1.0F);
-			else if (cachedFunnelDistance < 690.0D) SoundHandler.playStaticSound(SoundRegistry.windFast, SoundCategory.WEATHER, 0, (float) ConfigVolume.wind * 0.35F, 1.0F);
+			if (cachedFunnelDistance >= 0.0D && cachedFunnelDistance < 320.0D * 320.0D)
+			{
+				MovingSoundEX s = SoundHandler.playStaticSound(SoundRegistry.windFast, SoundCategory.WEATHER, 0, (float) ConfigVolume.wind, 1.0F);
+				if (s != null) s.setRepeat(true);
+			}
+			else if (cachedFunnelDistance >= 0.0D && cachedFunnelDistance < 690.0D * 690.0D)
+			{
+				MovingSoundEX s = SoundHandler.playStaticSound(SoundRegistry.windFast, SoundCategory.WEATHER, 0, (float) ConfigVolume.wind * 0.35F, 1.0F);
+				if (s != null) s.setRepeat(true);
+			}
 		}
 		else if (windSpeed > 1.4F)
 		{
@@ -755,7 +778,18 @@ public class NewSceneEnhancer implements Runnable
 			ISound sound2 = SoundHandler.getSound(SoundRegistry.storm, 0);
 			if (sound != null) MC.getSoundHandler().stopSound(sound);
 			if (sound2 != null) MC.getSoundHandler().stopSound(sound2);
-			SoundHandler.playStaticSound(SoundRegistry.wind, SoundCategory.WEATHER, 0, (float) ConfigVolume.wind, 1.0F);
+			MovingSoundEX s = SoundHandler.playStaticSound(SoundRegistry.wind, SoundCategory.WEATHER, 0, (float) ConfigVolume.wind, 1.0F);
+			if (s != null) s.setRepeat(true);
+		}
+		
+		if (success == 0)
+		{
+			ISound sDebris = SoundHandler.getSound(SoundRegistry.debris, 2);
+			ISound sStorm = SoundHandler.getSound(SoundRegistry.storm, 1);
+			ISound sSand = SoundHandler.getSound(SoundRegistry.sandstorm, 2);
+			if (sDebris instanceof MovingSoundEX) ((MovingSoundEX) sDebris).setDone();
+			if (sStorm instanceof MovingSoundEX) ((MovingSoundEX) sStorm).setDone();
+			if (sSand instanceof MovingSoundEX) ((MovingSoundEX) sSand).setDone();
 		}
 	}
 	
@@ -858,6 +892,12 @@ public class NewSceneEnhancer implements Runnable
 					Weather2.error(e);
 					errorsThreaded++;
 				}
+			else
+				try
+				{
+					Thread.sleep(1000L);
+				}
+				catch (InterruptedException ignored) {}
 		}
 	}
 	
@@ -890,7 +930,25 @@ public class NewSceneEnhancer implements Runnable
 	
 	public synchronized void reset()
 	{
+		WeatherManagerClient wm = ClientTickHandler.weatherManager;
+		if(wm != null) {
+			for(Particle p : wm.effectedParticles) {
+				if(p != null) {
+					p.setExpired();
+				}
+			}
+			for(Particle p : wm.weatherParticles) {
+				if(p != null) {
+					p.setExpired();
+				}
+			}
+		}
+		synchronized(queue) {
+			queue.clear();
+		}
 		cachedSystem = null;
+		cachedSystemDistance = -1.0D;
+		cachedFunnelDistance = -1.0D;
 		errors = 0;
 		errorsThreaded = 0;
 		rain = rainTarget = overcast = overcastTarget = fogDensity = fogMult = 0.0F;

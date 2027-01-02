@@ -679,6 +679,7 @@ public class WeatherUtilBlock
 				}
 			} else {
 				Weather2.debug("wat! - " + statePlaceLayerable);
+				break;
 			}
 		}
 		

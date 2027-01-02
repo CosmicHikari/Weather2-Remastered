@@ -302,6 +302,7 @@ public class FieldInstance
 			clientValue = defaultValue;
 		else
 			serverValue = defaultValue;
+		hasChanged = true;
 		return this;
 	}
 	
