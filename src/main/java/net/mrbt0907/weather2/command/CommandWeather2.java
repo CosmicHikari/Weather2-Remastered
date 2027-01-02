@@ -48,6 +48,7 @@ public class CommandWeather2 extends CommandBase
 		return ConfigMisc.command_weather2;
 	}
 
+	@SuppressWarnings("deprecation")
 	@Override
 	public String getUsage(ICommandSender sender)
 	{
